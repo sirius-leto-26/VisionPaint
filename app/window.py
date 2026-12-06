@@ -1,0 +1,665 @@
+from __future__ import annotations
+
+import json
+import math
+import tkinter as tk
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+from tkinter import filedialog, messagebox
+from typing import Callable
+
+import customtkinter as ctk
+import cv2
+import numpy as np
+from PIL import Image
+
+from app.CTkScrollableDropdown import CTkScrollableDropdown
+from app.cameras import CameraDevice, discover_cameras
+from app.templates import TEMPLATES
+from tracker import HandFrame, HandTracker
+from tracker.gestures import Gesture
+from vg import MaskTemplate, VectorMask
+
+
+ROOT = Path(__file__).resolve().parents[1]
+SESSION_DIR = ROOT / "data" / "sessions"
+SETTINGS_PATH = SESSION_DIR / "settings.json"
+SCORES_PATH = SESSION_DIR / "scores.json"
+PALETTE = ("#6C8CE8", "#F06449", "#E6A817", "#48B984", "#A77BE8", "#E8EDF5")
+APP_BACKGROUND = "#10141C"
+PANEL_BACKGROUND = "#171D28"
+BOARD_BACKGROUND = "#111923"
+BOARD_RGB = (17, 25, 35)
+PRIMARY_TEXT = "#E8EDF5"
+SECONDARY_TEXT = "#9AA7BA"
+SUBTLE_TEXT = "#8491A5"
+CONTROL_BACKGROUND = "#252F3E"
+CONTROL_HOVER = "#344258"
+BORDER_COLOR = "#2B3546"
+DROPDOWN_BACKGROUND = "#1B2330"
+DROPDOWN_HOVER = "#2A374A"
+
+
+@dataclass(slots=True)
+class Stroke:
+    points: list[tuple[float, float]]
+    color: str
+    width: int
+    erase: bool = False
+
+
+class VisionPaintWindow(ctk.CTk):
+    def __init__(self) -> None:
+        super().__init__()
+        ctk.set_appearance_mode("dark")
+        ctk.set_default_color_theme("blue")
+        self.title("VisionPaint")
+        self.geometry("1420x900")
+        self.minsize(1120, 740)
+        self.configure(fg_color=APP_BACKGROUND)
+        self.grid_columnconfigure(0, weight=1)
+        self.grid_rowconfigure(1, weight=1)
+        self.settings = self._load_settings()
+        self.camera_devices: dict[str, CameraDevice] = {}
+        self.selected_camera: CameraDevice | None = None
+        self.camera_dropdown: CTkScrollableDropdown | None = None
+        self.strokes: list[Stroke] = []
+        self.active_stroke: Stroke | None = None
+        self.mouse_drawing = False
+        self.current_color = self.settings.get("color", PALETTE[0])
+        if self.current_color == "#20242E":
+            self.current_color = PALETTE[-1]
+        self.current_width = int(self.settings.get("width", 10))
+        self.camera: HandTracker | None = None
+        self.active_camera_identity: str | None = None
+        self.preview_image: ctk.CTkImage | None = None
+        self.previous_gesture = Gesture.NONE
+        self.last_pointer: tuple[float, float] | None = None
+        self.template_index = 0
+        self.game_mode = False
+        self.current_score: tuple[float, float, float] | None = None
+        self.best_score = self._load_best_score()
+        self.total_evaluations = self._load_evaluation_count()
+        self.hand_name = ""
+        self._build_ui()
+        self._draw_board()
+        self.protocol("WM_DELETE_WINDOW", self._close)
+        self.after(33, self._tick)
+
+    def _load_settings(self) -> dict:
+        try:
+            return json.loads(SETTINGS_PATH.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+
+    def _save_settings(self) -> None:
+        SESSION_DIR.mkdir(parents=True, exist_ok=True)
+        self.settings.update({"color": self.current_color, "width": self.current_width, "mode": self.mode_var.get()})
+        SETTINGS_PATH.write_text(json.dumps(self.settings, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    def _load_scores(self) -> list[dict]:
+        try:
+            value = json.loads(SCORES_PATH.read_text(encoding="utf-8"))
+            return value if isinstance(value, list) else []
+        except (OSError, ValueError):
+            return []
+
+    def _load_best_score(self) -> float:
+        return max((float(row.get("score", 0)) for row in self._load_scores()), default=0.0)
+
+    def _load_evaluation_count(self) -> int:
+        return len(self._load_scores())
+
+    def _build_ui(self) -> None:
+        header = ctk.CTkFrame(self, fg_color=PANEL_BACKGROUND, corner_radius=0, height=76)
+        header.grid(row=0, column=0, sticky="ew")
+        header.grid_columnconfigure(1, weight=1)
+        ctk.CTkLabel(header, text="VisionPaint", font=ctk.CTkFont(size=25, weight="bold"), text_color=PRIMARY_TEXT).grid(row=0, column=0, padx=(26, 12), pady=18, sticky="w")
+        ctk.CTkLabel(header, text="Рисование жестами", font=ctk.CTkFont(size=14), text_color=SECONDARY_TEXT).grid(row=0, column=1, padx=4, sticky="w")
+        self.status_label = ctk.CTkLabel(header, text="Камера выключена", text_color=SECONDARY_TEXT, font=ctk.CTkFont(size=13))
+        self.status_label.grid(row=0, column=2, padx=24, sticky="e")
+        self.start_button = ctk.CTkButton(header, text="Включить камеру", width=160, height=40, command=self._toggle_camera)
+        self.start_button.grid(row=0, column=3, padx=(0, 24), pady=16)
+
+        body = ctk.CTkFrame(self, fg_color="transparent")
+        body.grid(row=1, column=0, sticky="nsew", padx=18, pady=18)
+        body.grid_rowconfigure(0, weight=1)
+        body.grid_columnconfigure(1, weight=1)
+        body.grid_columnconfigure(2, minsize=254)
+
+        self.left = ctk.CTkFrame(body, width=260, fg_color=PANEL_BACKGROUND, corner_radius=16)
+        self.left.grid(row=0, column=0, sticky="nsw", padx=(0, 16))
+        self.left.grid_propagate(False)
+        self._build_controls()
+
+        board_panel = ctk.CTkFrame(body, fg_color=PANEL_BACKGROUND, corner_radius=16)
+        board_panel.grid(row=0, column=1, sticky="nsew", padx=(0, 16))
+        board_panel.grid_rowconfigure(1, weight=1)
+        board_panel.grid_columnconfigure(0, weight=1)
+        board_header = ctk.CTkFrame(board_panel, fg_color="transparent")
+        board_header.grid(row=0, column=0, sticky="ew", padx=20, pady=(16, 8))
+        board_header.grid_columnconfigure(0, weight=1)
+        self.board_title = ctk.CTkLabel(board_header, text="Свободный рисунок", font=ctk.CTkFont(size=17, weight="bold"), text_color=PRIMARY_TEXT)
+        self.board_title.grid(row=0, column=0, sticky="w")
+        self.template_label = ctk.CTkLabel(board_header, text="Мышь или указательный палец", font=ctk.CTkFont(size=12), text_color=SECONDARY_TEXT)
+        self.template_label.grid(row=0, column=1, sticky="e")
+        self.canvas = tk.Canvas(board_panel, background=BOARD_BACKGROUND, highlightthickness=0, cursor="crosshair")
+        self.canvas.grid(row=1, column=0, sticky="nsew", padx=18, pady=(4, 18))
+        self.canvas.bind("<Configure>", lambda _event: self._draw_board())
+        self.canvas.bind("<Button-1>", self._mouse_start)
+        self.canvas.bind("<B1-Motion>", self._mouse_move)
+        self.canvas.bind("<ButtonRelease-1>", self._mouse_stop)
+
+        self.right = ctk.CTkFrame(body, width=254, fg_color=PANEL_BACKGROUND, corner_radius=16)
+        self.right.grid(row=0, column=2, sticky="nsew")
+        self.right.grid_propagate(False)
+        self._build_camera_panel()
+        self._build_game_panel()
+        self.bind("<Control-z>", lambda _event: self._undo())
+        self.bind("<Control-s>", lambda _event: self._save_image())
+        self.bind("<Delete>", lambda _event: self._clear_board())
+
+    def _build_controls(self) -> None:
+        ctk.CTkLabel(self.left, text="ИНСТРУМЕНТЫ", font=ctk.CTkFont(size=11, weight="bold"), text_color=SECONDARY_TEXT).pack(anchor="w", padx=20, pady=(20, 10))
+        self.mode_var = ctk.StringVar(value=self.settings.get("mode", "Свободный рисунок"))
+        self.game_mode = self.mode_var.get() == "Игровой режим"
+        self.mode_menu = ctk.CTkOptionMenu(self.left, values=["Свободный рисунок", "Игровой режим"], variable=self.mode_var, command=self._set_mode, height=38)
+        self.mode_menu.pack(fill="x", padx=16, pady=(0, 16))
+        self._attach_dropdown(self.mode_menu, ["Свободный рисунок", "Игровой режим"], 96, command=self._set_mode)
+        ctk.CTkLabel(self.left, text="ЦВЕТ КИСТИ", font=ctk.CTkFont(size=11, weight="bold"), text_color=SECONDARY_TEXT).pack(anchor="w", padx=20, pady=(0, 8))
+        swatches = ctk.CTkFrame(self.left, fg_color="transparent")
+        swatches.pack(fill="x", padx=15, pady=(0, 15))
+        for index, color in enumerate(PALETTE):
+            ctk.CTkButton(swatches, text="", width=31, height=31, corner_radius=16, fg_color=color, hover_color=color, border_width=2, border_color=BORDER_COLOR if color != self.current_color else "#DCE7FA", command=lambda value=color: self._set_color(value)).grid(row=index // 6, column=index % 6, padx=3, pady=4)
+        ctk.CTkLabel(self.left, text="ТОЛЩИНА", font=ctk.CTkFont(size=11, weight="bold"), text_color=SECONDARY_TEXT).pack(anchor="w", padx=20, pady=(0, 4))
+        self.width_var = ctk.DoubleVar(value=self.current_width)
+        self.width_slider = ctk.CTkSlider(self.left, from_=4, to=28, number_of_steps=12, variable=self.width_var, command=self._set_width)
+        self.width_slider.pack(fill="x", padx=19, pady=(4, 2))
+        self.width_label = ctk.CTkLabel(self.left, text=f"{self.current_width} px", text_color=SECONDARY_TEXT, font=ctk.CTkFont(size=12))
+        self.width_label.pack(anchor="e", padx=18, pady=(0, 12))
+        actions = ctk.CTkFrame(self.left, fg_color="transparent")
+        actions.pack(fill="x", padx=15, pady=(5, 14))
+        ctk.CTkButton(actions, text="Отменить", fg_color=CONTROL_BACKGROUND, hover_color=CONTROL_HOVER, text_color=PRIMARY_TEXT, command=self._undo).pack(side="left", expand=True, fill="x", padx=(0, 5))
+        ctk.CTkButton(actions, text="Очистить", fg_color="#382522", hover_color="#4B2B28", text_color="#FF9A88", command=self._clear_board).pack(side="left", expand=True, fill="x", padx=(5, 0))
+        ctk.CTkButton(self.left, text="Сохранить PNG", height=38, command=self._save_image).pack(fill="x", padx=16, pady=(0, 12))
+        ctk.CTkLabel(self.left, text="ЖЕСТЫ", font=ctk.CTkFont(size=11, weight="bold"), text_color=SECONDARY_TEXT).pack(anchor="w", padx=20, pady=(7, 7))
+        gesture_rows = (("☝", "Указательный палец", "рисовать"), ("✊", "Сжатый кулак", "стирать"), ("🤏", "Щепотка", "следующий цвет"), ("👋", "Взмах ладонью", "очистить холст"))
+        for icon, name, action in gesture_rows:
+            row = ctk.CTkFrame(self.left, fg_color="transparent")
+            row.pack(fill="x", padx=18, pady=4)
+            ctk.CTkLabel(row, text=icon, width=27, font=ctk.CTkFont(size=18)).pack(side="left")
+            text = ctk.CTkFrame(row, fg_color="transparent")
+            text.pack(side="left", fill="x")
+            ctk.CTkLabel(text, text=name, font=ctk.CTkFont(size=12), text_color=PRIMARY_TEXT, anchor="w").pack(anchor="w")
+            ctk.CTkLabel(text, text=action, font=ctk.CTkFont(size=10), text_color=SUBTLE_TEXT, anchor="w").pack(anchor="w")
+        ctk.CTkLabel(self.left, text="Также можно рисовать мышью\nи использовать Ctrl+Z.", justify="left", font=ctk.CTkFont(size=11), text_color=SUBTLE_TEXT).pack(anchor="w", padx=20, pady=(15, 0))
+
+    def _build_camera_panel(self) -> None:
+        ctk.CTkLabel(self.right, text="КАМЕРА И РУКА", font=ctk.CTkFont(size=11, weight="bold"), text_color=SECONDARY_TEXT).pack(anchor="w", padx=18, pady=(18, 9))
+        self.preview = ctk.CTkLabel(self.right, text="Камера выключена", width=218, height=135, corner_radius=10, fg_color="#0B1018", text_color=PRIMARY_TEXT, font=ctk.CTkFont(size=12))
+        self.preview.pack(fill="x", padx=18, pady=(0, 10))
+        self.gesture_status = ctk.CTkLabel(self.right, text="Рука не отслеживается", font=ctk.CTkFont(size=12), text_color=SECONDARY_TEXT)
+        self.gesture_status.pack(anchor="w", padx=19, pady=(0, 12))
+        camera_row = ctk.CTkFrame(self.right, fg_color="transparent")
+        camera_row.pack(fill="x", padx=18, pady=4)
+        ctk.CTkLabel(camera_row, text="Устройство", width=60, anchor="w", font=ctk.CTkFont(size=11), text_color=SECONDARY_TEXT).pack(side="left")
+        self.camera_var = ctk.StringVar(value="Поиск камер…")
+        self.camera_option = ctk.CTkOptionMenu(camera_row, values=["Поиск камер…"], variable=self.camera_var, width=118, height=30, command=self._change_camera)
+        self.camera_option.pack(side="left", padx=(0, 4))
+        self.camera_dropdown = self._attach_dropdown(self.camera_option, ["Поиск камер…"], 180, width=290, command=self._change_camera)
+        ctk.CTkButton(camera_row, text="↻", width=28, height=30, fg_color=CONTROL_BACKGROUND, hover_color=CONTROL_HOVER, text_color=PRIMARY_TEXT, command=self._refresh_cameras).pack(side="left")
+        hand_row = ctk.CTkFrame(self.right, fg_color="transparent")
+        hand_row.pack(fill="x", padx=18, pady=4)
+        ctk.CTkLabel(hand_row, text="Ведущая рука", width=75, anchor="w", font=ctk.CTkFont(size=11), text_color=SECONDARY_TEXT).pack(side="left")
+        self.hand_var = ctk.StringVar(value=self.settings.get("hand", "Любая"))
+        self.hand_option = ctk.CTkOptionMenu(hand_row, values=["Любая", "Правая", "Левая"], variable=self.hand_var, width=120, height=30, command=self._change_hand)
+        self.hand_option.pack(side="right")
+        self._attach_dropdown(self.hand_option, ["Любая", "Правая", "Левая"], 144, command=self._change_hand)
+        self._refresh_cameras()
+
+    def _attach_dropdown(self, widget: ctk.CTkOptionMenu, values: list[str], height: int, width: int | None = None, command: Callable[[str], None] | None = None) -> CTkScrollableDropdown:
+        def select(value: str) -> None:
+            widget.set(value)
+            if command is not None:
+                command(value)
+
+        return CTkScrollableDropdown(
+            attach=widget,
+            values=values,
+            height=height,
+            width=width,
+            fg_color=DROPDOWN_BACKGROUND,
+            button_color="transparent",
+            hover_color=DROPDOWN_HOVER,
+            text_color=PRIMARY_TEXT,
+            font=ctk.CTkFont(size=12),
+            button_height=34,
+            frame_corner_radius=12,
+            frame_border_width=1,
+            frame_border_color=BORDER_COLOR,
+            scrollbar=True,
+            justify="left",
+            command=select,
+        )
+
+    def _camera_label(self, device: CameraDevice, duplicate: bool) -> str:
+        if not duplicate:
+            return device.name
+        suffix = device.location_id.rsplit("#", 1)[-1] if device.location_id else ""
+        if not suffix and device.device_path:
+            suffix = device.device_path[-12:]
+        if not suffix:
+            suffix = f"устройство {device.index + 1}"
+        return f"{device.name} · {suffix}"
+
+    def _refresh_cameras(self) -> None:
+        try:
+            devices = discover_cameras()
+        except Exception as error:
+            self.camera_devices = {}
+            self.camera_option.configure(values=["Камеры не найдены"], state="disabled")
+            self.camera_dropdown.configure(values=["Камеры не найдены"])
+            self.camera_var.set("Камеры не найдены")
+            self.preview.configure(text="Не удалось получить список камер")
+            self.gesture_status.configure(text=str(error), text_color="#FF9587", wraplength=220)
+            return
+        names: dict[str, int] = {}
+        for device in devices:
+            names[device.name] = names.get(device.name, 0) + 1
+        self.camera_devices = {
+            self._camera_label(device, names[device.name] > 1): device
+            for device in devices
+        }
+        labels = list(self.camera_devices)
+        if not labels:
+            labels = ["Камеры не найдены"]
+            self.selected_camera = None
+            self.camera_option.configure(values=labels, state="disabled")
+            self.camera_dropdown.configure(values=labels)
+            self.camera_var.set(labels[0])
+            self.preview.configure(text="Подключите веб-камеру")
+            return
+        selected_key = self.settings.get("camera_key")
+        self.selected_camera = next((device for device in devices if device.identity == selected_key), devices[0])
+        selected_label = next(label for label, device in self.camera_devices.items() if device.identity == self.selected_camera.identity)
+        self.camera_option.configure(values=labels, state="normal")
+        self.camera_dropdown.configure(values=labels)
+        self.camera_var.set(selected_label)
+        self.settings["camera_key"] = self.selected_camera.identity
+        self._save_settings()
+        if self.camera is not None and self.active_camera_identity != self.selected_camera.identity:
+            self._restart_camera()
+
+    def _restart_camera(self) -> None:
+        if self.camera is not None:
+            self.camera.stop()
+            self.camera = None
+        self.start_button.configure(text="Включить камеру")
+        self._toggle_camera()
+
+    def _build_game_panel(self) -> None:
+        separator = ctk.CTkFrame(self.right, height=1, fg_color=BORDER_COLOR)
+        separator.pack(fill="x", padx=18, pady=(4, 14))
+        ctk.CTkLabel(self.right, text="ЗАДАНИЕ", font=ctk.CTkFont(size=11, weight="bold"), text_color=SECONDARY_TEXT).pack(anchor="w", padx=18, pady=(0, 7))
+        self.difficulty_var = ctk.StringVar(value="Все уровни")
+        self.difficulty_menu = ctk.CTkOptionMenu(self.right, values=["Все уровни", "Простые", "Составные", "Контурные"], variable=self.difficulty_var, command=self._change_difficulty, height=32)
+        self.difficulty_menu.pack(fill="x", padx=18, pady=(0, 9))
+        self._attach_dropdown(self.difficulty_menu, ["Все уровни", "Простые", "Составные", "Контурные"], 180, command=self._change_difficulty)
+        self.challenge_name = ctk.CTkLabel(self.right, text="Включите игровой режим", font=ctk.CTkFont(size=18, weight="bold"), text_color=PRIMARY_TEXT, wraplength=215)
+        self.challenge_name.pack(anchor="w", padx=18, pady=(1, 3))
+        self.challenge_hint = ctk.CTkLabel(self.right, text="Нарисуйте контур одним пальцем", font=ctk.CTkFont(size=11), text_color=SUBTLE_TEXT, wraplength=215)
+        self.challenge_hint.pack(anchor="w", padx=18, pady=(0, 10))
+        self.template_preview = tk.Canvas(self.right, width=218, height=112, background="#141D29", highlightthickness=0)
+        self.template_preview.pack(fill="x", padx=18, pady=(0, 10))
+        self.template_preview.bind("<Configure>", lambda _event: self._draw_template_preview(self.current_template))
+        self.score_value = ctk.CTkLabel(self.right, text="Оценка появится после проверки", font=ctk.CTkFont(size=12), text_color=SECONDARY_TEXT, wraplength=220, justify="left")
+        self.score_value.pack(anchor="w", padx=18, pady=(1, 4))
+        self.best_value = ctk.CTkLabel(self.right, text=f"Лучший результат  {self.best_score:.0f}%", font=ctk.CTkFont(size=11, weight="bold"), text_color="#98B7F5")
+        self.best_value.pack(anchor="w", padx=18, pady=(0, 7))
+        self.progress_value = ctk.CTkLabel(self.right, text=f"Попыток сохранено  {self.total_evaluations}", font=ctk.CTkFont(size=10), text_color=SUBTLE_TEXT)
+        self.progress_value.pack(anchor="w", padx=18, pady=(0, 9))
+        self.evaluate_button = ctk.CTkButton(self.right, text="Проверить рисунок", height=37, command=self._evaluate, state="normal" if self.game_mode else "disabled")
+        self.evaluate_button.pack(fill="x", padx=18, pady=(0, 7))
+        self.next_button = ctk.CTkButton(self.right, text="Следующее задание →", height=34, fg_color=CONTROL_BACKGROUND, hover_color=CONTROL_HOVER, text_color=PRIMARY_TEXT, command=self._next_template, state="normal" if self.game_mode else "disabled")
+        self.next_button.pack(fill="x", padx=18)
+        self._refresh_challenge()
+        if self.game_mode:
+            self.score_value.configure(text="Нарисуйте фигуру и нажмите «Проверить рисунок»")
+
+    def _eligible_templates(self) -> list[MaskTemplate]:
+        selected = self.difficulty_var.get()
+        level = {"Простые": 1, "Составные": 2, "Контурные": 3}.get(selected)
+        return [item for item in TEMPLATES if level is None or item.difficulty == level]
+
+    def _refresh_challenge(self) -> None:
+        items = self._eligible_templates()
+        self.template_index %= max(1, len(items))
+        current = items[self.template_index]
+        self.current_template = current
+        self.challenge_name.configure(text=current.name)
+        difficulty = ("Простой контур", "Составная фигура", "Контурный рисунок")[current.difficulty - 1]
+        self.challenge_hint.configure(text=f"{difficulty}  ·  {current.identifier}")
+        self._draw_template_preview(current)
+        self.board_title.configure(text="Нарисуй как на картинке" if self.game_mode else "Свободный рисунок")
+        self.template_label.configure(text=f"Задание {self.template_index + 1} из {len(items)}" if self.game_mode else "Мышь или указательный палец")
+
+    def _set_mode(self, value: str) -> None:
+        self.game_mode = value == "Игровой режим"
+        self.current_score = None
+        self._refresh_challenge()
+        if self.game_mode:
+            self.evaluate_button.configure(state="normal")
+            self.next_button.configure(state="normal")
+            self.score_value.configure(text="Нарисуйте фигуру и нажмите «Проверить рисунок»", text_color=SECONDARY_TEXT)
+        else:
+            self.evaluate_button.configure(state="disabled")
+            self.next_button.configure(state="disabled")
+            self.score_value.configure(text="Оценка появится после проверки", text_color=SECONDARY_TEXT)
+        self._save_settings()
+
+    def _draw_template_preview(self, item: MaskTemplate) -> None:
+        if not hasattr(self, "template_preview"):
+            return
+        canvas = self.template_preview
+        canvas.delete("all")
+        canvas.create_text(10, 9, text="ЭТАЛОН", anchor="nw", fill=SUBTLE_TEXT, font=("Segoe UI", 8, "bold"))
+        width = max(1, canvas.winfo_width())
+        height = max(1, canvas.winfo_height())
+        scale_x = max(1, width - 34)
+        scale_y = max(1, height - 31)
+        for index, shape in enumerate(item.paths):
+            points = []
+            for x, y in shape:
+                points.extend((17 + x * scale_x, 23 + y * scale_y))
+            if len(points) >= 4:
+                canvas.create_line(*points, fill="#9CB9ED", width=2, smooth=True, splinesteps=12, tags=("reference",))
+                if index in item.closed:
+                    canvas.create_line(points[-2], points[-1], points[0], points[1], fill="#9CB9ED", width=2, tags=("reference",))
+            elif len(points) == 2:
+                canvas.create_oval(points[0] - 2, points[1] - 2, points[0] + 2, points[1] + 2, fill="#9CB9ED", outline="")
+
+    def _change_difficulty(self, _value: str) -> None:
+        self.template_index = 0
+        self.current_score = None
+        self._refresh_challenge()
+
+    def _next_template(self) -> None:
+        self.template_index = (self.template_index + 1) % len(self._eligible_templates())
+        self.current_score = None
+        self._refresh_challenge()
+        self.score_value.configure(text="Нарисуйте фигуру и нажмите «Проверить рисунок»", text_color=SECONDARY_TEXT)
+
+    def _set_color(self, color: str) -> None:
+        self.current_color = color
+        self._save_settings()
+
+    def _cycle_color(self) -> None:
+        index = PALETTE.index(self.current_color) if self.current_color in PALETTE else -1
+        self._set_color(PALETTE[(index + 1) % len(PALETTE)])
+        self.gesture_status.configure(text=f"Выбран цвет  {index % len(PALETTE) + 1} / {len(PALETTE)}", text_color=self.current_color)
+
+    def _set_width(self, value: float) -> None:
+        self.current_width = int(value)
+        self.width_label.configure(text=f"{self.current_width} px")
+
+    def _set_camera_status(self, text: str, color: str = SECONDARY_TEXT) -> None:
+        self.status_label.configure(text=text, text_color=color)
+
+    def _toggle_camera(self) -> None:
+        if self.camera is not None:
+            self.camera.stop()
+            self.camera = None
+            self.active_camera_identity = None
+            self.start_button.configure(text="Включить камеру")
+            self.preview.configure(image=None, text="Камера выключена")
+            self.preview_image = None
+            self._set_camera_status("Камера выключена")
+            self.gesture_status.configure(text="Рука не отслеживается", text_color=SECONDARY_TEXT)
+            self.active_stroke = None
+            self.last_pointer = None
+            return
+        if self.selected_camera is None:
+            self._refresh_cameras()
+        if self.selected_camera is None:
+            self._set_camera_status("Камера не найдена", "#FF9587")
+            return
+        try:
+            self.camera = HandTracker(self.selected_camera.index, preferred_hand=self.hand_var.get())
+            self.active_camera_identity = self.selected_camera.identity
+            self.camera.start()
+        except (ValueError, RuntimeError) as error:
+            self.camera = None
+            self.active_camera_identity = None
+            messagebox.showerror("VisionPaint", str(error), parent=self)
+            return
+        self.start_button.configure(text="Выключить камеру")
+        self._set_camera_status("Подключаем камеру…", "#E6AD57")
+
+    def _change_camera(self, value: str) -> None:
+        self.selected_camera = self.camera_devices.get(value)
+        if self.selected_camera is None:
+            return
+        self.settings["camera_key"] = self.selected_camera.identity
+        self._save_settings()
+        if self.camera is not None:
+            self._restart_camera()
+
+    def _change_hand(self, value: str) -> None:
+        self.settings["hand"] = value
+        self._save_settings()
+        if self.camera is not None:
+            self.camera.set_preferred_hand(value)
+            self.active_stroke = None
+            self.last_pointer = None
+            self.previous_gesture = Gesture.NONE
+            self.gesture_status.configure(text="Рука не отслеживается", text_color=SECONDARY_TEXT)
+
+    def _tick(self) -> None:
+        try:
+            if self.camera is not None:
+                if self.camera.error:
+                    error = self.camera.error
+                    self._set_camera_status("Камера недоступна", "#FF9587")
+                    self.gesture_status.configure(text=error, text_color="#FF9587", wraplength=220)
+                    self.camera.stop()
+                    self.camera = None
+                    self.active_camera_identity = None
+                    self.start_button.configure(text="Включить камеру")
+                else:
+                    packet = self.camera.read_latest()
+                    if packet is not None:
+                        self._update_preview(packet)
+                        self._process_hand(packet)
+        finally:
+            self.after(33, self._tick)
+
+    def _update_preview(self, packet: HandFrame) -> None:
+        image = Image.fromarray(packet.image).resize((218, 135), Image.Resampling.BILINEAR)
+        if self.preview_image is None:
+            self.preview_image = ctk.CTkImage(light_image=image, dark_image=image, size=(218, 135))
+            self.preview.configure(image=self.preview_image, text="")
+        else:
+            self.preview_image.configure(light_image=image, dark_image=image)
+        self._set_camera_status(f"Камера работает  ·  {packet.fps:.0f} кадр/с", "#72D3A5")
+        if packet.pointer is None:
+            self.gesture_status.configure(text="Рука не отслеживается", text_color=SECONDARY_TEXT)
+        else:
+            self.gesture_status.configure(text=f"Жест: {packet.gesture.value}", text_color="#98B7F5")
+
+    def _canvas_size(self) -> tuple[int, int, int, int]:
+        width = max(1, self.canvas.winfo_width())
+        height = max(1, self.canvas.winfo_height())
+        pad_x = max(14, int(width * 0.035))
+        pad_y = max(14, int(height * 0.035))
+        return width, height, pad_x, pad_y
+
+    def _from_camera(self, point: tuple[float, float]) -> tuple[float, float]:
+        width, height, pad_x, pad_y = self._canvas_size()
+        return (pad_x + max(0.0, min(1.0, point[0])) * (width - 2 * pad_x), pad_y + max(0.0, min(1.0, point[1])) * (height - 2 * pad_y))
+
+    def _normalise(self, x: float, y: float) -> tuple[float, float]:
+        width, height, pad_x, pad_y = self._canvas_size()
+        return (max(0.0, min(1.0, (x - pad_x) / max(1, width - 2 * pad_x))), max(0.0, min(1.0, (y - pad_y) / max(1, height - 2 * pad_y))))
+
+    def _process_hand(self, packet: HandFrame) -> None:
+        gesture = packet.gesture
+        if gesture == Gesture.PALETTE and self.previous_gesture != Gesture.PALETTE:
+            self._cycle_color()
+        if gesture == Gesture.CLEAR and self.previous_gesture != Gesture.CLEAR:
+            self._clear_board()
+        if packet.pointer is None:
+            self.active_stroke = None
+            self.last_pointer = None
+        elif gesture in (Gesture.DRAW, Gesture.ERASE):
+            x, y = self._from_camera(packet.pointer)
+            erase = gesture == Gesture.ERASE
+            if self.active_stroke is None or self.active_stroke.erase != erase:
+                self.active_stroke = Stroke([], self.current_color, max(10, self.current_width + 10) if erase else self.current_width, erase)
+                self.strokes.append(self.active_stroke)
+                self.last_pointer = None
+            self._append_point(self.active_stroke, x, y)
+        else:
+            self.active_stroke = None
+            self.last_pointer = None
+        self.previous_gesture = gesture
+
+    def _append_point(self, stroke: Stroke, x: float, y: float) -> None:
+        point = self._normalise(x, y)
+        if stroke.points:
+            last = stroke.points[-1]
+            _, _, pad_x, pad_y = self._canvas_size()
+            scale = min(max(1, self.canvas.winfo_width() - 2 * pad_x), max(1, self.canvas.winfo_height() - 2 * pad_y))
+            if math.dist(last, point) * scale < 2.0:
+                return
+            x0, y0 = self._denormalise(last)
+            self._draw_segment(stroke, x0, y0, x, y)
+        else:
+            self._draw_dot(stroke, x, y)
+        stroke.points.append(point)
+
+    def _denormalise(self, point: tuple[float, float]) -> tuple[float, float]:
+        width, height, pad_x, pad_y = self._canvas_size()
+        return (pad_x + point[0] * (width - 2 * pad_x), pad_y + point[1] * (height - 2 * pad_y))
+
+    def _draw_dot(self, stroke: Stroke, x: float, y: float) -> None:
+        half = stroke.width / 2
+        color = BOARD_BACKGROUND if stroke.erase else stroke.color
+        self.canvas.create_oval(x - half, y - half, x + half, y + half, fill=color, outline=color, tags=("stroke",))
+
+    def _draw_segment(self, stroke: Stroke, x0: float, y0: float, x1: float, y1: float) -> None:
+        color = BOARD_BACKGROUND if stroke.erase else stroke.color
+        self.canvas.create_line(x0, y0, x1, y1, fill=color, width=stroke.width, capstyle=tk.ROUND, joinstyle=tk.ROUND, smooth=True, splinesteps=18, tags=("stroke",))
+
+    def _draw_board(self) -> None:
+        if not hasattr(self, "canvas"):
+            return
+        self.canvas.delete("all")
+        for stroke in self.strokes:
+            if not stroke.points:
+                continue
+            points = [self._denormalise(point) for point in stroke.points]
+            if len(points) == 1:
+                self._draw_dot(stroke, *points[0])
+            else:
+                color = BOARD_BACKGROUND if stroke.erase else stroke.color
+                self.canvas.create_line(*[coord for point in points for coord in point], fill=color, width=stroke.width, capstyle=tk.ROUND, joinstyle=tk.ROUND, smooth=True, splinesteps=18, tags=("stroke",))
+
+    def _mouse_start(self, event: tk.Event) -> None:
+        self.mouse_drawing = True
+        self.active_stroke = Stroke([], self.current_color, self.current_width)
+        self.strokes.append(self.active_stroke)
+        self._append_point(self.active_stroke, event.x, event.y)
+
+    def _mouse_move(self, event: tk.Event) -> None:
+        if self.mouse_drawing and self.active_stroke:
+            self._append_point(self.active_stroke, event.x, event.y)
+
+    def _mouse_stop(self, _event: tk.Event) -> None:
+        self.mouse_drawing = False
+        self.active_stroke = None
+
+    def _render_strokes_mask(self, width: int = 512, height: int = 384) -> VectorMask:
+        image = np.zeros((height, width), dtype=np.uint8)
+        for stroke in self.strokes:
+            if not stroke.points:
+                continue
+            coordinates = np.array([[round(x * (width - 1)), round(y * (height - 1))] for x, y in stroke.points], dtype=np.int32)
+            pen_width = max(5, round(stroke.width * width / max(1, self.canvas.winfo_width())))
+            color = 0 if stroke.erase else 255
+            if len(coordinates) == 1:
+                cv2.circle(image, tuple(coordinates[0]), pen_width // 2, color, -1, cv2.LINE_AA)
+            else:
+                cv2.polylines(image, [coordinates], False, color, pen_width, cv2.LINE_AA)
+                for point in (coordinates[0], coordinates[-1]):
+                    cv2.circle(image, tuple(point), pen_width // 2, color, -1, cv2.LINE_AA)
+        return VectorMask(image > 0)
+
+    def _evaluate(self) -> None:
+        if not self.strokes or not any(stroke.points and not stroke.erase for stroke in self.strokes):
+            self.score_value.configure(text="Сначала нарисуйте что-нибудь на холсте", text_color="#FF9587")
+            return
+        drawing = self._render_strokes_mask()
+        target = self.current_template.rasterize()
+        tolerant_iou, tolerant_dice = drawing.tolerant_scores(target, tolerance=14)
+        score = (tolerant_iou + tolerant_dice) / 2
+        strict_iou = drawing.iou(target)
+        strict_dice = drawing.dice(target)
+        self.current_score = (score, strict_iou, strict_dice)
+        self.score_value.configure(text=f"Совпадение  {score * 100:.0f}%\nIoU  {strict_iou * 100:.0f}%    Dice  {strict_dice * 100:.0f}%", text_color="#72D3A5" if score >= 0.55 else "#98B7F5")
+        self.total_evaluations += 1
+        self.best_score = max(self.best_score, score * 100)
+        self.best_value.configure(text=f"Лучший результат  {self.best_score:.0f}%")
+        self.progress_value.configure(text=f"Попыток сохранено  {self.total_evaluations}")
+        scores = self._load_scores()
+        scores.append({"date": datetime.now().astimezone().isoformat(timespec="seconds"), "template": self.current_template.identifier, "score": round(score * 100, 1), "iou": round(strict_iou * 100, 1), "dice": round(strict_dice * 100, 1)})
+        SESSION_DIR.mkdir(parents=True, exist_ok=True)
+        SCORES_PATH.write_text(json.dumps(scores[-500:], ensure_ascii=False, indent=2), encoding="utf-8")
+
+    def _undo(self) -> None:
+        if self.strokes:
+            self.strokes.pop()
+            self.active_stroke = None
+            self._draw_board()
+
+    def _clear_board(self) -> None:
+        self.strokes.clear()
+        self.active_stroke = None
+        self.last_pointer = None
+        self.current_score = None
+        self._draw_board()
+        if hasattr(self, "score_value"):
+            self.score_value.configure(text="Холст очищен", text_color=SECONDARY_TEXT)
+
+    def _save_image(self) -> None:
+        path = filedialog.asksaveasfilename(parent=self, title="Сохранить рисунок", defaultextension=".png", filetypes=[("Изображение PNG", "*.png")], initialfile="visionpaint.png")
+        if not path:
+            return
+        width, height = max(1, self.canvas.winfo_width()), max(1, self.canvas.winfo_height())
+        image = np.full((height, width, 3), BOARD_RGB, dtype=np.uint8)
+        for stroke in self.strokes:
+            if not stroke.points:
+                continue
+            points = np.array([[round(x * (width - 1)), round(y * (height - 1))] for x, y in stroke.points], dtype=np.int32)
+            color = tuple(int(stroke.color[index:index + 2], 16) for index in (1, 3, 5)) if not stroke.erase else BOARD_RGB
+            if len(points) == 1:
+                cv2.circle(image, tuple(points[0]), stroke.width // 2, color, -1, cv2.LINE_AA)
+            else:
+                cv2.polylines(image, [points], False, color, stroke.width, cv2.LINE_AA)
+                cv2.circle(image, tuple(points[0]), stroke.width // 2, color, -1, cv2.LINE_AA)
+                cv2.circle(image, tuple(points[-1]), stroke.width // 2, color, -1, cv2.LINE_AA)
+        try:
+            Image.fromarray(image).save(path)
+        except OSError as error:
+            messagebox.showerror("VisionPaint", str(error), parent=self)
+
+    def _close(self) -> None:
+        self._save_settings()
+        if self.camera is not None:
+            self.camera.stop()
+            self.camera = None
+        self.destroy()
+
+
+def run() -> None:
+    VisionPaintWindow().mainloop()
