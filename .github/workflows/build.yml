@@ -1,0 +1,54 @@
+name: Build Executables
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            artifact_name: VisionPaint-Windows
+          - os: ubuntu-latest
+            artifact_name: VisionPaint-Linux
+          - os: macos-latest
+            artifact_name: VisionPaint-macOS
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install Linux system dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-tk libgl1 libglib2.0-0
+
+      - name: Install Python dependencies
+        run: uv sync --locked --no-dev --group build
+
+      - name: Build executable
+        run: |
+          uv run pyinstaller --noconfirm --onefile --windowed \
+            --name VisionPaint \
+            --collect-all customtkinter \
+            --collect-all mediapipe \
+            main.py
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact_name }}
+          path: dist/*

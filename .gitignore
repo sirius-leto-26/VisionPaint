@@ -1,0 +1,64 @@
+# === Кэш Python и компилированные файлы ===
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+htmlcov/
+.toast
+.cache
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# === Виртуальные окружения (Зависимости) ===
+# == Сюда входят стандартные venv, poetry, pipenv, conda и виртуальные папки IDE ==
+venv/
+.venv/
+env/
+.env/
+ENV/
+bin/
+lib/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# === Конфигурация, секреты и переменные окружения ===
+# == Пароли, токены и API-ключи ==
+.env
+.env.local
+.env.*
+!.env.example
+secrets.json
+
+# === Логи, базы данных и файлы данных ===
+*.log
+*.db
+*.sqlite3
+
+# === Настройки сред разработки (IDE) ===
+# == VS Code ==
+.vscode/
+
+# == PyCharm / IntelliJ IDEA ==
+.idea/
+
+# === Системные файлы ===
+.DS_Store
+Thumbs.db
+
+# === Заглушки и тесты ===
+stubs/
+tests/
