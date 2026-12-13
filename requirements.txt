@@ -4,6 +4,3 @@ mediapipe==0.10.21
 numpy>=1.26,<2
 opencv-contrib-python>=4.10,<5
 pillow>=10.4,<13
-tkinter==8.6.12
-Pillow==13.0.0
-opencv-python==5.1.0
