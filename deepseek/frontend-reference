@@ -1,0 +1,872 @@
+import customtkinter as ctk
+import tkinter as tk
+import math
+from PIL import Image, ImageDraw, ImageTk, ImageFilter, ImageChops
+
+try:
+    import cv2
+    HAS_CV2 = True
+except ImportError:
+    HAS_CV2 = False
+
+REF_SIZE = 400
+SCALE_REF = 600
+
+# Пресеты размеров вебки (None = отключена)
+WEBCAM_SIZES = {
+    "Маленькая":  (280, 220),
+    "Средняя":    (340, 260),
+    "Большая":    (520, 400),
+}
+# Положение -> параметры place
+WEBCAM_POSITIONS = {
+    "Справа сверху":  dict(relx=1.0, rely=0.0, anchor="ne", x=-20, y=20),
+    "Слева сверху":   dict(relx=0.0, rely=0.0, anchor="nw", x=20, y=20),
+    "Справа снизу":   dict(relx=1.0, rely=1.0, anchor="se", x=-20, y=-90),
+    "Слева снизу":    dict(relx=0.0, rely=1.0, anchor="sw", x=20, y=-90),
+}
+
+
+# ================== ПРИМИТИВЫ ==================
+def _circle(d, cx, cy, r, c, w):
+    d.ellipse([cx - r, cy - r, cx + r, cy + r], outline=c, width=w)
+
+def _ellipse(d, cx, cy, rx, ry, c, w):
+    d.ellipse([cx - rx, cy - ry, cx + rx, cy + ry], outline=c, width=w)
+
+def _rect(d, x1, y1, x2, y2, c, w):
+    d.rectangle([x1, y1, x2, y2], outline=c, width=w)
+
+def _line(d, x1, y1, x2, y2, c, w):
+    d.line([(x1, y1), (x2, y2)], fill=c, width=w)
+
+def _poly(d, pts, c, w, close=False):
+    pts = list(pts) + ([pts[0]] if close else [])
+    d.line(pts, fill=c, width=w, joint="curve")
+
+
+# ================== УРОВЕНЬ 1 ==================
+def s_circle(d, s, c, w):   _circle(d, s/2, s/2, s*0.4, c, w)
+def s_square(d, s, c, w):   _rect(d, s*0.15, s*0.15, s*0.85, s*0.85, c, w)
+def s_triangle(d, s, c, w): _poly(d, [(s/2, s*0.1), (s*0.1, s*0.9), (s*0.9, s*0.9)], c, w, True)
+def s_line(d, s, c, w):     _line(d, s*0.1, s*0.5, s*0.9, s*0.5, c, w)
+def s_cross(d, s, c, w):
+    _line(d, s/2, s*0.1, s/2, s*0.9, c, w)
+    _line(d, s*0.1, s/2, s*0.9, s/2, c, w)
+def s_diamond(d, s, c, w):
+    _poly(d, [(s/2, s*0.1), (s*0.9, s/2), (s/2, s*0.9), (s*0.1, s/2)], c, w, True)
+def s_star(d, s, c, w):
+    cx, cy = s/2, s/2
+    outer, inner = s*0.4, s*0.4*0.4
+    pts = []
+    for i in range(10):
+        r = outer if i % 2 == 0 else inner
+        a = -math.pi/2 + i * math.pi/5
+        pts.append((cx + r*math.cos(a), cy + r*math.sin(a)))
+    _poly(d, pts, c, w, True)
+def s_heart(d, s, c, w):
+    pts = []
+    for i in range(80):
+        t = i / 80 * 2 * math.pi
+        x = 16 * math.sin(t)**3
+        y = 13*math.cos(t) - 5*math.cos(2*t) - 2*math.cos(3*t) - math.cos(4*t)
+        pts.append((s/2 + x * s/40, s/2 - y * s/40))
+    _poly(d, pts, c, w, True)
+def s_arrow(d, s, c, w):
+    y = s * 0.5
+    _line(d, s*0.1, y, s*0.85, y, c, w)
+    _line(d, s*0.65, y - s*0.15, s*0.9, y, c, w)
+    _line(d, s*0.65, y + s*0.15, s*0.9, y, c, w)
+def s_zigzag(d, s, c, w):
+    _poly(d, [(s*0.1, s*0.7), (s*0.3, s*0.3), (s*0.5, s*0.7),
+              (s*0.7, s*0.3), (s*0.9, s*0.7)], c, w)
+
+
+# ================== УРОВЕНЬ 2 ==================
+def s_house(d, s, c, w):
+    _rect(d, s*0.25, s*0.5, s*0.75, s*0.9, c, w)
+    _poly(d, [(s*0.2, s*0.5), (s*0.5, s*0.15), (s*0.8, s*0.5)], c, w)
+    _rect(d, s*0.42, s*0.7, s*0.58, s*0.9, c, w)
+    _rect(d, s*0.58, s*0.58, s*0.7, s*0.68, c, w)
+def s_sun(d, s, c, w):
+    cx, cy = s/2, s/2
+    _circle(d, cx, cy, s*0.18, c, w)
+    for i in range(8):
+        a = i * math.pi / 4
+        _line(d, cx + math.cos(a)*s*0.25, cy + math.sin(a)*s*0.25,
+              cx + math.cos(a)*s*0.4, cy + math.sin(a)*s*0.4, c, w)
+def s_tree(d, s, c, w):
+    _line(d, s/2, s*0.9, s/2, s*0.55, c, w)
+    _poly(d, [(s/2, s*0.1), (s*0.25, s*0.55), (s*0.75, s*0.55)], c, w, True)
+def s_smiley(d, s, c, w):
+    cx, cy = s/2, s/2
+    _circle(d, cx, cy, s*0.4, c, w)
+    _circle(d, cx - s*0.15, cy - s*0.1, s*0.04, c, w)
+    _circle(d, cx + s*0.15, cy - s*0.1, s*0.04, c, w)
+    d.arc([cx - s*0.2, cy - s*0.05, cx + s*0.2, cy + s*0.25], start=0, end=180, fill=c, width=w)
+def s_cloud(d, s, c, w):
+    _circle(d, s*0.35, s*0.55, s*0.15, c, w)
+    _circle(d, s*0.5,  s*0.4,  s*0.18, c, w)
+    _circle(d, s*0.65, s*0.55, s*0.15, c, w)
+    _line(d, s*0.2, s*0.7, s*0.8, s*0.7, c, w)
+def s_flower(d, s, c, w):
+    cx, cy = s/2, s/2
+    _circle(d, cx, cy, s*0.1, c, w)
+    for i in range(5):
+        a = -math.pi/2 + i * 2*math.pi/5
+        _circle(d, cx + math.cos(a)*s*0.2, cy + math.sin(a)*s*0.2, s*0.1, c, w)
+def s_stick_figure(d, s, c, w):
+    _circle(d, s/2, s*0.2, s*0.1, c, w)
+    _line(d, s/2, s*0.3, s/2, s*0.6, c, w)
+    _line(d, s*0.3, s*0.4, s*0.7, s*0.4, c, w)
+    _line(d, s/2, s*0.6, s*0.35, s*0.85, c, w)
+    _line(d, s/2, s*0.6, s*0.65, s*0.85, c, w)
+def s_fish(d, s, c, w):
+    _ellipse(d, s/2, s/2, s*0.3, s*0.18, c, w)
+    _poly(d, [(s*0.8, s/2), (s*0.95, s*0.35), (s*0.95, s*0.65)], c, w, True)
+    _circle(d, s*0.38, s*0.48, s*0.02, c, w)
+def s_cup(d, s, c, w):
+    _rect(d, s*0.25, s*0.3, s*0.65, s*0.85, c, w)
+    d.arc([s*0.6, s*0.4, s*0.85, s*0.7], start=-90, end=90, fill=c, width=w)
+def s_moon(d, s, c, w):
+    d.arc([s*0.2, s*0.2, s*0.8, s*0.8], start=45, end=315, fill=c, width=w)
+
+
+# ================== УРОВЕНЬ 3 ==================
+def s_cat(d, s, c, w):
+    cx, cy = s/2, s*0.55
+    _circle(d, cx, cy, s*0.28, c, w)
+    _poly(d, [(cx-s*0.2, cy-s*0.15), (cx-s*0.25, cy-s*0.4), (cx-s*0.05, cy-s*0.25)], c, w)
+    _poly(d, [(cx+s*0.2, cy-s*0.15), (cx+s*0.25, cy-s*0.4), (cx+s*0.05, cy-s*0.25)], c, w)
+    _circle(d, cx-s*0.1, cy-s*0.05, s*0.03, c, w)
+    _circle(d, cx+s*0.1, cy-s*0.05, s*0.03, c, w)
+    _line(d, cx, cy+s*0.05, cx, cy+s*0.1, c, w)
+    _line(d, cx-s*0.15, cy+s*0.12, cx-s*0.35, cy+s*0.08, c, w)
+    _line(d, cx+s*0.15, cy+s*0.12, cx+s*0.35, cy+s*0.08, c, w)
+def s_car(d, s, c, w):
+    _rect(d, s*0.15, s*0.5, s*0.85, s*0.75, c, w)
+    _rect(d, s*0.3, s*0.35, s*0.7, s*0.5, c, w)
+    _circle(d, s*0.3, s*0.78, s*0.08, c, w)
+    _circle(d, s*0.7, s*0.78, s*0.08, c, w)
+def s_robot(d, s, c, w):
+    _rect(d, s*0.35, s*0.15, s*0.65, s*0.35, c, w)
+    _circle(d, s*0.42, s*0.25, s*0.02, c, w)
+    _circle(d, s*0.58, s*0.25, s*0.02, c, w)
+    _rect(d, s*0.3, s*0.4, s*0.7, s*0.75, c, w)
+    _line(d, s*0.3, s*0.45, s*0.15, s*0.65, c, w)
+    _line(d, s*0.7, s*0.45, s*0.85, s*0.65, c, w)
+    _line(d, s*0.4, s*0.75, s*0.4, s*0.9, c, w)
+    _line(d, s*0.6, s*0.75, s*0.6, s*0.9, c, w)
+    _line(d, s*0.5, s*0.15, s*0.5, s*0.05, c, w)
+def s_butterfly(d, s, c, w):
+    _ellipse(d, s/2, s/2, s*0.04, s*0.2, c, w)
+    _ellipse(d, s*0.3, s*0.4, s*0.15, s*0.12, c, w)
+    _ellipse(d, s*0.7, s*0.4, s*0.15, s*0.12, c, w)
+    _ellipse(d, s*0.32, s*0.65, s*0.12, s*0.1, c, w)
+    _ellipse(d, s*0.68, s*0.65, s*0.12, s*0.1, c, w)
+    _line(d, s*0.5, s*0.3, s*0.4, s*0.15, c, w)
+    _line(d, s*0.5, s*0.3, s*0.6, s*0.15, c, w)
+def s_snowman(d, s, c, w):
+    _circle(d, s/2, s*0.78, s*0.18, c, w)
+    _circle(d, s/2, s*0.55, s*0.13, c, w)
+    _circle(d, s/2, s*0.35, s*0.1, c, w)
+    _rect(d, s*0.42, s*0.22, s*0.58, s*0.28, c, w)
+    _rect(d, s*0.45, s*0.1, s*0.55, s*0.22, c, w)
+    _line(d, s*0.32, s*0.55, s*0.15, s*0.5, c, w)
+    _line(d, s*0.68, s*0.55, s*0.85, s*0.5, c, w)
+def s_rocket(d, s, c, w):
+    _poly(d, [(s/2, s*0.05), (s*0.35, s*0.35), (s*0.65, s*0.35)], c, w, True)
+    _rect(d, s*0.35, s*0.35, s*0.65, s*0.75, c, w)
+    _circle(d, s/2, s*0.5, s*0.05, c, w)
+    _poly(d, [(s*0.35, s*0.6), (s*0.2, s*0.75), (s*0.35, s*0.75)], c, w, True)
+    _poly(d, [(s*0.65, s*0.6), (s*0.8, s*0.75), (s*0.65, s*0.75)], c, w, True)
+    _poly(d, [(s*0.4, s*0.75), (s*0.6, s*0.75), (s/2, s*0.9)], c, w, True)
+def s_castle(d, s, c, w):
+    _rect(d, s*0.15, s*0.5, s*0.85, s*0.9, c, w)
+    _rect(d, s*0.15, s*0.35, s*0.3, s*0.5, c, w)
+    _rect(d, s*0.7, s*0.35, s*0.85, s*0.5, c, w)
+    _line(d, s*0.225, s*0.35, s*0.225, s*0.25, c, w)
+    _line(d, s*0.775, s*0.35, s*0.775, s*0.25, c, w)
+    _rect(d, s*0.45, s*0.7, s*0.55, s*0.9, c, w)
+    _rect(d, s*0.3, s*0.6, s*0.4, s*0.7, c, w)
+    _rect(d, s*0.6, s*0.6, s*0.7, s*0.7, c, w)
+def s_sailboat(d, s, c, w):
+    _poly(d, [(s*0.2, s*0.75), (s*0.8, s*0.75), (s*0.7, s*0.9), (s*0.3, s*0.9)], c, w, True)
+    _line(d, s*0.5, s*0.75, s*0.5, s*0.1, c, w)
+    _poly(d, [(s*0.5, s*0.15), (s*0.5, s*0.7), (s*0.2, s*0.7)], c, w, True)
+    _poly(d, [(s*0.5, s*0.15), (s*0.5, s*0.7), (s*0.75, s*0.7)], c, w, True)
+def s_bicycle(d, s, c, w):
+    _circle(d, s*0.25, s*0.7, s*0.13, c, w)
+    _circle(d, s*0.75, s*0.7, s*0.13, c, w)
+    _line(d, s*0.25, s*0.7, s*0.5, s*0.5, c, w)
+    _line(d, s*0.5, s*0.5, s*0.75, s*0.7, c, w)
+    _line(d, s*0.5, s*0.5, s*0.5, s*0.35, c, w)
+    _line(d, s*0.5, s*0.35, s*0.65, s*0.3, c, w)
+    _line(d, s*0.25, s*0.7, s*0.4, s*0.35, c, w)
+    _line(d, s*0.35, s*0.35, s*0.5, s*0.35, c, w)
+def s_guitar(d, s, c, w):
+    _ellipse(d, s*0.4, s*0.65, s*0.22, s*0.18, c, w)
+    _ellipse(d, s*0.4, s*0.45, s*0.16, s*0.12, c, w)
+    _circle(d, s*0.4, s*0.55, s*0.05, c, w)
+    _rect(d, s*0.38, s*0.1, s*0.42, s*0.4, c, w)
+    _rect(d, s*0.36, s*0.05, s*0.44, s*0.1, c, w)
+    for x in (0.38, 0.4, 0.42):
+        _line(d, s*x, s*0.1, s*(x+0.02), s*0.45, c, max(1, w//2))
+
+
+TRAINING_SHAPES = {
+    1: [("Круг", s_circle), ("Квадрат", s_square), ("Треугольник", s_triangle),
+        ("Линия", s_line), ("Крест", s_cross), ("Ромб", s_diamond),
+        ("Звезда", s_star), ("Сердце", s_heart), ("Стрелка", s_arrow),
+        ("Зигзаг", s_zigzag)],
+    2: [("Дом", s_house), ("Солнце", s_sun), ("Ёлка", s_tree),
+        ("Смайлик", s_smiley), ("Облако", s_cloud), ("Цветок", s_flower),
+        ("Человечек", s_stick_figure), ("Рыбка", s_fish), ("Кружка", s_cup),
+        ("Месяц", s_moon)],
+    3: [("Кот", s_cat), ("Машина", s_car), ("Робот", s_robot),
+        ("Бабочка", s_butterfly), ("Снеговик", s_snowman), ("Ракета", s_rocket),
+        ("Замок", s_castle), ("Кораблик", s_sailboat), ("Велосипед", s_bicycle),
+        ("Гитара", s_guitar)],
+}
+
+
+# ================== ПРИЛОЖЕНИЕ ==================
+class VisionpaintApp(ctk.CTk):
+    def __init__(self):
+        super().__init__()
+        self.title("Visionpaint")
+        self.geometry("1000x700")
+        self.minsize(700, 500)
+
+        self._scalable_labels = []
+        self._scalable_buttons = []
+
+        self.cap = None
+        self._webcam_after_id = None
+        self.canvas = None
+        self.webcam_label = None
+        self.webcam_frame = None
+        self.current_color = "black"
+        self.current_size = 3
+        self.last_x = self.last_y = 0
+
+        # Настройки вебки (по умолчанию средняя, справа сверху, зеркальная)
+        self.webcam_size_name = "Средняя"
+        self.webcam_position_name = "Справа сверху"
+        self.webcam_mirror = True
+
+        # Обучение
+        self.training_level = None
+        self.training_index = 0
+        self.user_strokes = []
+        self._ref_area = None
+        self._ref_photo = None
+        self.train_info = None
+
+        self.main_frame = ctk.CTkFrame(self, fg_color="transparent")
+        self.main_frame.pack(fill="both", expand=True)
+        self.main_frame.bind("<Configure>", self._on_resize)
+        self.protocol("WM_DELETE_WINDOW", self._on_close)
+
+        self.show_main_menu()
+
+    # ---------- Масштабирование ----------
+    def _on_resize(self, event):
+        self._apply_scaling(event.width, event.height)
+
+    def _apply_scaling(self, w, h):
+        base = min(w, h)
+        scale = base / SCALE_REF
+        for lbl, val, mode in list(self._scalable_labels):
+            try:
+                if not lbl.winfo_exists():
+                    continue
+            except Exception:
+                continue
+            if mode == "bold":
+                size = max(16, min(200, int(base * val)))
+                lbl.configure(font=ctk.CTkFont(family="Arial", size=size, weight="bold"))
+            else:
+                size = max(11, int(val * scale))
+                lbl.configure(font=ctk.CTkFont(family="Arial", size=size))
+
+        for btn, bw, bh, bf in list(self._scalable_buttons):
+            try:
+                if not btn.winfo_exists():
+                    continue
+            except Exception:
+                continue
+            btn.configure(
+                width=max(60, int(bw * scale)),
+                height=max(28, int(bh * scale)),
+                font=ctk.CTkFont(family="Arial", size=max(11, int(bf * scale))),
+            )
+
+    def _refresh_scaling(self):
+        self._apply_scaling(self.main_frame.winfo_width(),
+                            self.main_frame.winfo_height())
+
+    def _make_scalable_label(self, lbl, factor):
+        self._scalable_labels.append((lbl, factor, "bold"))
+
+    def _make_scalable_label_plain(self, lbl, base_size):
+        self._scalable_labels.append((lbl, base_size, "plain"))
+
+    def _make_scalable_button(self, btn, bw, bh, bf):
+        self._scalable_buttons.append((btn, bw, bh, bf))
+
+    # ---------- Главное меню ----------
+    def show_main_menu(self):
+        self._clear()
+        c = ctk.CTkFrame(self.main_frame, fg_color="transparent")
+        c.place(relx=0.5, rely=0.5, anchor="center")
+
+        title = ctk.CTkLabel(c, text="Visionpaint",
+                             font=ctk.CTkFont(family="Arial", size=56, weight="bold"))
+        title.pack(pady=(0, 40))
+        self._make_scalable_label(title, 0.09)
+
+        for text, cmd in (("Рисовать", self.show_draw),
+                          ("Обучение", self.show_training_levels),
+                          ("Настройки", self.show_settings)):
+            b = ctk.CTkButton(c, text=text, width=260, height=45,
+                              font=ctk.CTkFont(family="Arial", size=18), command=cmd)
+            b.pack(pady=8)
+            self._make_scalable_button(b, 260, 45, 18)
+
+        self.after(20, self._refresh_scaling)
+
+    # ---------- Настройки ----------
+    def show_settings(self):
+        self._clear()
+        c = ctk.CTkFrame(self.main_frame, fg_color="transparent")
+        c.place(relx=0.5, rely=0.5, anchor="center")
+
+        title = ctk.CTkLabel(c, text="Настройки",
+                             font=ctk.CTkFont(family="Arial", size=40, weight="bold"))
+        title.pack(pady=(0, 20))
+        self._make_scalable_label(title, 0.055)
+
+        # Тема
+        lbl1 = ctk.CTkLabel(c, text="Тема оформления",
+                            font=ctk.CTkFont(family="Arial", size=17))
+        lbl1.pack(pady=(5, 3))
+        self._make_scalable_label_plain(lbl1, 17)
+
+        cur = "Тёмная" if ctk.get_appearance_mode() == "Dark" else "Светлая"
+        seg = ctk.CTkSegmentedButton(c, values=["Светлая", "Тёмная"],
+                                     font=ctk.CTkFont(family="Arial", size=15),
+                                     width=140, height=36,
+                                     command=self._change_theme)
+        seg.set(cur)
+        seg.pack(pady=(0, 12))
+        self._make_scalable_button(seg, 140, 36, 15)
+
+        # Размер вебки
+        lbl2 = ctk.CTkLabel(c, text="Размер вебки",
+                            font=ctk.CTkFont(family="Arial", size=17))
+        lbl2.pack(pady=(5, 3))
+        self._make_scalable_label_plain(lbl2, 17)
+
+        size_menu = ctk.CTkOptionMenu(
+            c, values=list(WEBCAM_SIZES.keys()), width=220, height=36,
+            font=ctk.CTkFont(family="Arial", size=15),
+            command=self._change_webcam_size,
+        )
+        size_menu.set(self.webcam_size_name)
+        size_menu.pack(pady=(0, 12))
+
+        # Положение вебки
+        lbl3 = ctk.CTkLabel(c, text="Положение вебки",
+                            font=ctk.CTkFont(family="Arial", size=17))
+        lbl3.pack(pady=(5, 3))
+        self._make_scalable_label_plain(lbl3, 17)
+
+        pos_menu = ctk.CTkOptionMenu(
+            c, values=list(WEBCAM_POSITIONS.keys()), width=220, height=36,
+            font=ctk.CTkFont(family="Arial", size=15),
+            command=self._change_webcam_position,
+        )
+        pos_menu.set(self.webcam_position_name)
+        pos_menu.pack(pady=(0, 12))
+
+        # Зеркалирование
+        lbl4 = ctk.CTkLabel(c, text="Зеркалить вебку",
+                            font=ctk.CTkFont(family="Arial", size=17))
+        lbl4.pack(pady=(5, 3))
+        self._make_scalable_label_plain(lbl4, 17)
+
+        self.mirror_switch = ctk.CTkSwitch(
+            c, text="", onvalue=True, offvalue=False,
+            command=self._toggle_webcam_mirror,
+        )
+        if self.webcam_mirror:
+            self.mirror_switch.select()
+        else:
+            self.mirror_switch.deselect()
+        self.mirror_switch.pack(pady=(0, 15))
+
+        back = ctk.CTkButton(c, text="Назад", width=260, height=42,
+                             font=ctk.CTkFont(family="Arial", size=17),
+                             command=self.show_main_menu)
+        back.pack(pady=(10, 0))
+        self._make_scalable_button(back, 260, 42, 17)
+
+        self.after(20, self._refresh_scaling)
+
+    def _change_theme(self, v):
+        ctk.set_appearance_mode("light" if v == "Светлая" else "dark")
+
+    def _change_webcam_size(self, name):
+        self.webcam_size_name = name
+
+    def _change_webcam_position(self, name):
+        self.webcam_position_name = name
+
+    def _toggle_webcam_mirror(self):
+        self.webcam_mirror = bool(self.mirror_switch.get())
+
+    # ---------- Вебка: создание ----------
+    def _webcam_dims(self):
+        return WEBCAM_SIZES.get(self.webcam_size_name)
+
+    def _create_webcam_overlay(self):
+        dims = self._webcam_dims()
+        if dims is None:
+            return
+        w, h = dims
+        p = WEBCAM_POSITIONS.get(self.webcam_position_name,
+                                 WEBCAM_POSITIONS["Справа сверху"])
+        frame = ctk.CTkFrame(self.main_frame, width=w + 10, height=h + 10,
+                             border_width=2)
+        frame.place(relx=p["relx"], rely=p["rely"], anchor=p["anchor"],
+                    x=p["x"], y=p["y"])
+        frame.pack_propagate(False)
+        self.webcam_frame = frame
+        self.webcam_label = tk.Label(frame, bg="black", fg="white", text="Загрузка...")
+        self.webcam_label.pack(fill="both", expand=True, padx=4, pady=4)
+
+    def _start_webcam(self):
+        if self._webcam_dims() is None:
+            return
+        if not HAS_CV2:
+            if self.webcam_label and self.webcam_label.winfo_exists():
+                self.webcam_label.configure(text="OpenCV\nне установлен", image="")
+            return
+        try:
+            self.cap = cv2.VideoCapture(0)
+            if not self.cap.isOpened():
+                raise RuntimeError
+            self._update_webcam()
+        except Exception:
+            if self.webcam_label and self.webcam_label.winfo_exists():
+                self.webcam_label.configure(text="Вебка\nне найдена", image="")
+            if self.cap:
+                try:
+                    self.cap.release()
+                except Exception:
+                    pass
+            self.cap = None
+
+    def _update_webcam(self):
+        if self.cap is None or not self.cap.isOpened():
+            return
+        dims = self._webcam_dims()
+        if dims is None:
+            return
+        ret, frame = self.cap.read()
+        if ret and self.webcam_label and self.webcam_label.winfo_exists():
+            frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+            img = Image.fromarray(frame)
+            if self.webcam_mirror:
+                img = img.transpose(Image.FLIP_LEFT_RIGHT)
+            img = img.resize(dims)
+            tkimg = ImageTk.PhotoImage(image=img)
+            self.webcam_label.imgtk = tkimg
+            self.webcam_label.configure(image=tkimg, text="")
+        try:
+            self._webcam_after_id = self.after(30, self._update_webcam)
+        except Exception:
+            pass
+
+    def _stop_webcam(self):
+        if self._webcam_after_id:
+            try:
+                self.after_cancel(self._webcam_after_id)
+            except Exception:
+                pass
+            self._webcam_after_id = None
+        if self.cap:
+            try:
+                self.cap.release()
+            except Exception:
+                pass
+            self.cap = None
+#!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+    # ---------- РИСОВАНИЕ --------------------------------------------------------------------------------------------------------------------------------------------------
+    def show_draw(self):
+        self._clear()
+        self.current_size = 3
+        self.main_frame.grid_rowconfigure(0, weight=1)
+        self.main_frame.grid_columnconfigure(0, weight=1)
+
+        self.canvas = tk.Canvas(self.main_frame, bg="white", highlightthickness=0,
+                                cursor="pencil")
+        self.canvas.grid(row=0, column=0, sticky="nsew", padx=10, pady=(10, 5))
+        self.canvas.bind("<Button-1>", self._on_paint_start)
+        self.canvas.bind("<B1-Motion>", self._on_paint_drag)
+
+        tb = ctk.CTkFrame(self.main_frame)
+        tb.grid(row=1, column=0, sticky="ew", padx=10, pady=(0, 10))
+
+        ctk.CTkButton(tb, text="Назад", width=100, height=35,
+                      font=ctk.CTkFont(family="Arial", size=14),
+                      command=self.show_main_menu).pack(side="left", padx=(8, 16), pady=6)
+
+        for col in ("black", "red", "orange", "yellow", "green", "blue", "purple", "brown"):
+            ctk.CTkButton(tb, text="", width=28, height=28, fg_color=col, hover_color=col,
+                          border_width=2, border_color=("#888888", "#555555"),
+                          command=lambda cc=col: self._set_color(cc)).pack(side="left", padx=2, pady=6)
+
+        ctk.CTkLabel(tb, text="Толщина:",
+                     font=ctk.CTkFont(size=14)).pack(side="left", padx=(16, 4))
+        sm = ctk.CTkOptionMenu(tb, values=["1", "3", "5", "8", "12", "20"], width=70,
+                               command=lambda v: self._set_size(int(v)))
+        sm.set("3")
+        sm.pack(side="left", padx=(0, 16), pady=6)
+
+        ctk.CTkButton(tb, text="Очистить", width=100, height=35,
+                      font=ctk.CTkFont(family="Arial", size=14),
+                      command=self._clear_canvas).pack(side="left", padx=4, pady=6)
+
+        self._create_webcam_overlay()
+        self._start_webcam()
+
+    def _set_color(self, c):
+        self.current_color = c
+
+    def _set_size(self, s):
+        self.current_size = s
+
+    def _clear_canvas(self):
+        if self.canvas and self.canvas.winfo_exists():
+            self.canvas.delete("all")
+
+    def _on_paint_start(self, e):
+        self.last_x, self.last_y = e.x, e.y
+
+    def _on_paint_drag(self, e):
+        if not self.canvas:
+            return
+        self.canvas.create_line(self.last_x, self.last_y, e.x, e.y,
+                                fill=self.current_color, width=self.current_size,
+                                capstyle=tk.ROUND, smooth=True)
+        self.last_x, self.last_y = e.x, e.y
+
+# !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+    # ---------- ОБУЧЕНИЕ: выбор уровня ------------------------------------------------------------------------------------------------------------------------------
+    def show_training_levels(self):
+        self._clear()
+        self.training_level = None
+        c = ctk.CTkFrame(self.main_frame, fg_color="transparent")
+        c.place(relx=0.5, rely=0.5, anchor="center")
+
+        title = ctk.CTkLabel(c, text="Обучение",
+                             font=ctk.CTkFont(family="Arial", size=48, weight="bold"))
+        title.pack(pady=(0, 10))
+        self._make_scalable_label(title, 0.07)
+
+        sub = ctk.CTkLabel(c, text="Выбери уровень сложности",
+                           font=ctk.CTkFont(family="Arial", size=20))
+        sub.pack(pady=(0, 30))
+
+        for lvl, name in ((1, "Лёгкий"), (2, "Средний"), (3, "Сложный")):
+            b = ctk.CTkButton(c, text=f"Уровень {lvl} — {name}",
+                              width=300, height=50,
+                              font=ctk.CTkFont(family="Arial", size=18),
+                              command=lambda L=lvl: self.start_training(L))
+            b.pack(pady=8)
+            self._make_scalable_button(b, 300, 50, 18)
+
+        back = ctk.CTkButton(c, text="Назад", width=260, height=45,
+                             font=ctk.CTkFont(family="Arial", size=18),
+                             command=self.show_main_menu)
+        back.pack(pady=(20, 0))
+        self._make_scalable_button(back, 260, 45, 18)
+
+        self.after(20, self._refresh_scaling)
+
+    def start_training(self, level):
+        self.training_level = level
+        self.training_index = 0
+        self.show_training_game()
+
+    # ---------- ОБУЧЕНИЕ: экран рисования ----------
+    def show_training_game(self):
+        self._clear()
+        self.user_strokes = []
+        self._ref_area = None
+        self._ref_photo = None
+        self.current_size = 6
+        self.current_color = "black"
+
+        self.main_frame.grid_rowconfigure(0, weight=1)
+        self.main_frame.grid_columnconfigure(0, weight=1)
+
+        self.canvas = tk.Canvas(self.main_frame, bg="white", highlightthickness=0,
+                                cursor="pencil")
+        self.canvas.grid(row=0, column=0, sticky="nsew", padx=10, pady=(10, 5))
+        self.canvas.bind("<Button-1>", self._training_start)
+        self.canvas.bind("<B1-Motion>", self._training_drag)
+        self.canvas.bind("<Configure>", lambda e: self._render_reference_bg())
+
+        tb = ctk.CTkFrame(self.main_frame)
+        tb.grid(row=1, column=0, sticky="ew", padx=10, pady=(0, 10))
+
+        ctk.CTkButton(tb, text="Назад", width=90, height=35,
+                      font=ctk.CTkFont(size=14),
+                      command=self.show_training_levels).pack(side="left", padx=(8, 8), pady=6)
+
+        for col in ("black", "red", "blue", "green", "purple", "orange"):
+            ctk.CTkButton(tb, text="", width=28, height=28, fg_color=col, hover_color=col,
+                          border_width=2, border_color=("#888888", "#555555"),
+                          command=lambda cc=col: self._set_color(cc)).pack(side="left", padx=2, pady=6)
+
+        ctk.CTkLabel(tb, text="Толщина:",
+                     font=ctk.CTkFont(size=14)).pack(side="left", padx=(12, 4))
+        sm = ctk.CTkOptionMenu(tb, values=["2", "4", "6", "8", "12", "16"], width=70,
+                               command=lambda v: self._set_size(int(v)))
+        sm.set("6")
+        sm.pack(side="left", padx=(0, 12), pady=6)
+
+        ctk.CTkButton(tb, text="Очистить", width=100, height=35,
+                      font=ctk.CTkFont(size=14),
+                      command=self._training_clear).pack(side="left", padx=4, pady=6)
+
+        ctk.CTkButton(tb, text="Проверить", width=120, height=35,
+                      font=ctk.CTkFont(size=14),
+                      command=self._training_check).pack(side="left", padx=4, pady=6)
+
+        ctk.CTkButton(tb, text="Дальше", width=100, height=35,
+                      font=ctk.CTkFont(size=14),
+                      command=self._training_next).pack(side="left", padx=4, pady=6)
+
+        shape_name = TRAINING_SHAPES[self.training_level][self.training_index][0]
+        self.train_info = ctk.CTkLabel(
+            tb,
+            text=f"Ур.{self.training_level} • {self.training_index+1}/10 • {shape_name}",
+            font=ctk.CTkFont(size=14, weight="bold"),
+        )
+        self.train_info.pack(side="right", padx=12)
+
+        self._create_webcam_overlay()
+        self._start_webcam()
+
+        self.after(60, self._render_reference_bg)
+
+    def _training_start(self, e):
+        if not self._ref_area:
+            return
+        ax, ay, aw, ah = self._ref_area
+        if not (ax <= e.x <= ax + aw and ay <= e.y <= ay + ah):
+            return
+        self.last_x, self.last_y = e.x, e.y
+
+    def _training_drag(self, e):
+        if not self._ref_area or not self.canvas:
+            return
+        ax, ay, aw, ah = self._ref_area
+        if not (ax <= e.x <= ax + aw and ay <= e.y <= ay + ah):
+            return
+        nx1 = (self.last_x - ax) / aw
+        ny1 = (self.last_y - ay) / ah
+        nx2 = (e.x - ax) / aw
+        ny2 = (e.y - ay) / ah
+        self.user_strokes.append((nx1, ny1, nx2, ny2, self.current_size, self.current_color))
+        self.canvas.create_line(self.last_x, self.last_y, e.x, e.y,
+                                fill=self.current_color, width=self.current_size,
+                                capstyle=tk.ROUND, smooth=True, tags="user_stroke")
+        self.last_x, self.last_y = e.x, e.y
+
+    def _training_clear(self):
+        self.user_strokes = []
+        if self.canvas and self.canvas.winfo_exists():
+            self.canvas.delete("user_stroke")
+
+    def _render_reference_bg(self):
+        if not self.canvas or not self.canvas.winfo_exists():
+            return
+        if self.training_level is None:
+            return
+        cw = self.canvas.winfo_width()
+        ch = self.canvas.winfo_height()
+        if cw < 100 or ch < 100:
+            return
+
+        disp = int(min(cw, ch) * 0.58)
+
+        # Смещение от вебки, чтобы эталон не прятался под ней
+        cx = cw // 2
+        cy = ch // 2
+        pos = self.webcam_position_name
+        if pos == "Справа сверху":
+            cx -= 25; cy += 15
+        elif pos == "Слева сверху":
+            cx += 25; cy += 15
+        elif pos == "Справа снизу":
+            cx -= 25; cy -= 20
+        elif pos == "Слева снизу":
+            cx += 25; cy -= 20
+
+        x0 = max(5, min(cx - disp // 2, cw - disp - 5))
+        y0 = max(5, min(cy - disp // 2, ch - disp - 5))
+        self._ref_area = (x0, y0, disp, disp)
+
+        img = Image.new("RGBA", (disp, disp), (0, 0, 0, 0))
+        d = ImageDraw.Draw(img)
+        shape_fn = TRAINING_SHAPES[self.training_level][self.training_index][1]
+        stroke = max(3, disp // 100)
+        shape_fn(d, disp, (160, 160, 160, 170), stroke)
+
+        self._ref_photo = ImageTk.PhotoImage(img)
+        self.canvas.delete("ref_bg")
+        self.canvas.create_image(x0, y0, anchor="nw", image=self._ref_photo, tags="ref_bg")
+        self.canvas.tag_lower("ref_bg")
+        self._redraw_user_strokes()
+
+    def _redraw_user_strokes(self):
+        if not self.canvas or not self._ref_area:
+            return
+        self.canvas.delete("user_stroke")
+        ax, ay, aw, ah = self._ref_area
+        for nx1, ny1, nx2, ny2, w, col in self.user_strokes:
+            x1 = ax + nx1 * aw
+            y1 = ay + ny1 * ah
+            x2 = ax + nx2 * aw
+            y2 = ay + ny2 * ah
+            self.canvas.create_line(x1, y1, x2, y2, fill=col, width=w,
+                                    capstyle=tk.ROUND, smooth=True, tags="user_stroke")
+
+    def _render_ref_compare(self):
+        img = Image.new("L", (REF_SIZE, REF_SIZE), 0)
+        d = ImageDraw.Draw(img)
+        shape_fn = TRAINING_SHAPES[self.training_level][self.training_index][1]
+        stroke = max(3, REF_SIZE // 100)
+        shape_fn(d, REF_SIZE, 255, stroke)
+        return img
+
+    def _render_user_compare(self):
+        img = Image.new("L", (REF_SIZE, REF_SIZE), 0)
+        d = ImageDraw.Draw(img)
+        ax, ay, aw, ah = self._ref_area
+        scale_w = REF_SIZE / aw
+        for nx1, ny1, nx2, ny2, w, _ in self.user_strokes:
+            x1, y1 = nx1 * REF_SIZE, ny1 * REF_SIZE
+            x2, y2 = nx2 * REF_SIZE, ny2 * REF_SIZE
+            d.line([(x1, y1), (x2, y2)], fill=255, width=max(2, int(w * scale_w)))
+        return img
+
+    def _training_check(self):
+        if not self.user_strokes:
+            self._show_training_score(0)
+            return
+        ref = self._render_ref_compare()
+        usr = self._render_user_compare()
+        ref_b = ref.filter(ImageFilter.GaussianBlur(radius=8))
+        usr_b = usr.filter(ImageFilter.GaussianBlur(radius=8))
+        inter_img = ImageChops.darker(ref_b, usr_b)
+        union_img = ImageChops.lighter(ref_b, usr_b)
+
+        def img_sum(im):
+            h = im.histogram()
+            return sum(i * h[i] for i in range(len(h)))
+
+        isum = img_sum(inter_img)
+        usum = img_sum(union_img)
+        score = int(100 * isum / usum) if usum > 0 else 0
+        self._show_training_score(score)
+
+    def _show_training_score(self, score):
+        if not self.train_info or not self.train_info.winfo_exists():
+            return
+        shape_name = TRAINING_SHAPES[self.training_level][self.training_index][0]
+        if score >= 75:
+            verdict = "Отлично!"
+        elif score >= 50:
+            verdict = "Хорошо"
+        elif score >= 25:
+            verdict = "Неплохо"
+        else:
+            verdict = "Попробуй ещё"
+        self.train_info.configure(
+            text=f"Ур.{self.training_level} • {self.training_index+1}/10 • "
+                 f"{shape_name}  →  {score}% ({verdict})"
+        )
+
+    def _training_next(self):
+        self.training_index += 1
+        if self.training_index >= 10:
+            self._show_level_complete()
+        else:
+            self.show_training_game()
+
+    def _show_level_complete(self):
+        self._clear()
+        c = ctk.CTkFrame(self.main_frame, fg_color="transparent")
+        c.place(relx=0.5, rely=0.5, anchor="center")
+
+        title = ctk.CTkLabel(c, text=f"Уровень {self.training_level} пройден!",
+                             font=ctk.CTkFont(family="Arial", size=36, weight="bold"))
+        title.pack(pady=(0, 30))
+        self._make_scalable_label(title, 0.05)
+
+        b1 = ctk.CTkButton(c, text="Ещё раз", width=260, height=45,
+                           font=ctk.CTkFont(size=18),
+                           command=lambda: self.start_training(self.training_level))
+        b1.pack(pady=8)
+        self._make_scalable_button(b1, 260, 45, 18)
+
+        b2 = ctk.CTkButton(c, text="Выбрать уровень", width=260, height=45,
+                           font=ctk.CTkFont(size=18),
+                           command=self.show_training_levels)
+        b2.pack(pady=8)
+        self._make_scalable_button(b2, 260, 45, 18)
+
+        b3 = ctk.CTkButton(c, text="В меню", width=260, height=45,
+                           font=ctk.CTkFont(size=18),
+                           command=self.show_main_menu)
+        b3.pack(pady=8)
+        self._make_scalable_button(b3, 260, 45, 18)
+
+        self.after(20, self._refresh_scaling)
+
+    # ---------- Утилита ----------
+    def _clear(self):
+        self._stop_webcam()
+        self._scalable_labels.clear()
+        self._scalable_buttons.clear()
+        self.canvas = None
+        self.webcam_label = None
+        self.webcam_frame = None
+        self.train_info = None
+        self._ref_area = None
+        self._ref_photo = None
+        for i in range(3):
+            try:
+                self.main_frame.grid_rowconfigure(i, weight=0)
+                self.main_frame.grid_columnconfigure(i, weight=0)
+            except Exception:
+                pass
+        for w in self.main_frame.winfo_children():
+            w.destroy()
+
+    def _on_close(self):
+        self._stop_webcam()
+        self.destroy()
+
+
+if __name__ == "__main__":
+    ctk.set_appearance_mode("dark")
+    ctk.set_default_color_theme("blue")
+    app = VisionpaintApp()
+    app.mainloop()
