@@ -507,9 +507,13 @@ class VisionPaintWindow(ctk.CTk):
                     self._clear_camera_frame()
                 else:
                     packet = self.camera.read_latest()
+                    samples = self.camera.read_samples()
                     if packet is not None:
                         self._update_preview(packet)
-                        self._process_hand(packet)
+                    for pointer, gesture in samples:
+                        self._process_hand(pointer, gesture)
+                    if samples:
+                        self._draw_hand_cursor()
         finally:
             self.after(33, self._tick)
 
@@ -551,8 +555,7 @@ class VisionPaintWindow(ctk.CTk):
         width, height, pad_x, pad_y = self._canvas_size()
         return (max(0.0, min(1.0, (x - pad_x) / max(1, width - 2 * pad_x))), max(0.0, min(1.0, (y - pad_y) / max(1, height - 2 * pad_y))))
 
-    def _process_hand(self, packet: HandFrame) -> None:
-        gesture = packet.gesture
+    def _process_hand(self, pointer: tuple[float, float] | None, gesture: Gesture) -> None:
         if gesture == Gesture.NONE:
             self.gesture_miss_count += 1
             if self.active_stroke is not None and self.gesture_miss_count <= 4:
@@ -562,7 +565,7 @@ class VisionPaintWindow(ctk.CTk):
                 self.last_pointer = None
         else:
             self.gesture_miss_count = 0
-        if packet.pointer is None:
+        if pointer is None:
             self.hand_cursor = None
             if self.gesture_miss_count > 4 or gesture in (Gesture.MOVE, Gesture.NONE):
                 self.active_stroke = None
@@ -572,13 +575,12 @@ class VisionPaintWindow(ctk.CTk):
             self.active_stroke = None
             self.last_pointer = None
         elif gesture == Gesture.MOVE:
-            x, y = self._from_camera(packet.pointer)
+            x, y = self._from_camera(pointer)
             self.hand_cursor = (x, y, False)
             self.active_stroke = None
             self.last_pointer = None
-            self._draw_hand_cursor()
         elif gesture in (Gesture.DRAW, Gesture.ERASE):
-            x, y = self._from_camera(packet.pointer)
+            x, y = self._from_camera(pointer)
             erase = gesture == Gesture.ERASE
             self.hand_cursor = (x, y, erase)
             stroke_width = self.current_eraser_width if erase else self.current_width
@@ -588,9 +590,8 @@ class VisionPaintWindow(ctk.CTk):
                 self.last_pointer = None
             self.active_stroke.width = stroke_width
             self._append_point(self.active_stroke, x, y)
-            self._draw_hand_cursor()
-        if packet.pointer is None or (gesture == Gesture.NONE and self.gesture_miss_count > 4):
-            self._draw_hand_cursor()
+        if pointer is None or (gesture == Gesture.NONE and self.gesture_miss_count > 4):
+            self.hand_cursor = None
         self.previous_gesture = gesture
 
     def _append_point(self, stroke: Stroke, x: float, y: float) -> None:
