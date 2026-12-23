@@ -30,6 +30,8 @@ class HandTracker:
         self.preferred_hand = preferred_hand
         self.hand_lock = threading.Lock()
         self.frames: queue.Queue[HandFrame] = queue.Queue(maxsize=1)
+        self.sample_lock = threading.Lock()
+        self.samples: deque[tuple[tuple[float, float] | None, Gesture]] = deque()
         self.stop_event = threading.Event()
         self.thread: threading.Thread | None = None
         self.error: str | None = None
@@ -52,6 +54,8 @@ class HandTracker:
                 self.frames.get_nowait()
             except queue.Empty:
                 break
+        with self.sample_lock:
+            self.samples.clear()
 
     def set_preferred_hand(self, preferred_hand: str) -> None:
         with self.hand_lock:
@@ -65,7 +69,15 @@ class HandTracker:
             except queue.Empty:
                 return newest
 
+    def read_samples(self) -> list[tuple[tuple[float, float] | None, Gesture]]:
+        with self.sample_lock:
+            samples = list(self.samples)
+            self.samples.clear()
+        return samples
+
     def _publish(self, frame: HandFrame) -> None:
+        with self.sample_lock:
+            self.samples.append((frame.pointer, frame.gesture))
         try:
             self.frames.put_nowait(frame)
         except queue.Full:
