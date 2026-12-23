@@ -10,11 +10,12 @@ def path(points: list[tuple[float, float]]) -> tuple[tuple[float, float], ...]:
 
 
 def polygon(cx: float, cy: float, rx: float, ry: float, count: int, rotation: float = -math.pi / 2) -> tuple[tuple[float, float], ...]:
-    return tuple(
+    points = tuple(
         (cx + math.cos(rotation + 2 * math.pi * index / count) * rx,
          cy + math.sin(rotation + 2 * math.pi * index / count) * ry)
         for index in range(count)
     )
+    return points + (points[0],)
 
 
 def ellipse(cx: float, cy: float, rx: float, ry: float, count: int = 64) -> tuple[tuple[float, float], ...]:
@@ -22,15 +23,21 @@ def ellipse(cx: float, cy: float, rx: float, ry: float, count: int = 64) -> tupl
 
 
 def star(cx: float, cy: float, outer: float, inner: float, count: int = 5) -> tuple[tuple[float, float], ...]:
-    return tuple(
+    points = tuple(
         (cx + math.cos(-math.pi / 2 + math.pi * index / count) * (outer if index % 2 == 0 else inner),
          cy + math.sin(-math.pi / 2 + math.pi * index / count) * (outer if index % 2 == 0 else inner))
         for index in range(count * 2)
     )
+    return points + (points[0],)
 
 
 def template(identifier: str, name: str, difficulty: int, *paths: tuple[tuple[float, float], ...]) -> MaskTemplate:
-    return MaskTemplate(identifier, name, difficulty, tuple(paths), frozenset(range(len(paths))))
+    closed = frozenset(
+        index
+        for index, points in enumerate(paths)
+        if len(points) > 2 and math.dist(points[0], points[-1]) <= 0.025
+    )
+    return MaskTemplate(identifier, name, difficulty, tuple(paths), closed)
 
 
 SIMPLE = (
