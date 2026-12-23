@@ -74,7 +74,6 @@ class VisionPaintWindow(ctk.CTk):
         self.current_eraser_width = int(self.settings.get("eraser_width", 28))
         self.camera: HandTracker | None = None
         self.active_camera_identity: str | None = None
-        self.preview_image: ctk.CTkImage | None = None
         self.camera_canvas_photo: ImageTk.PhotoImage | None = None
         self.camera_canvas_item: int | None = None
         self.strokes_canvas_photo: ImageTk.PhotoImage | None = None
@@ -315,10 +314,11 @@ class VisionPaintWindow(ctk.CTk):
         self.camera_canvas_item = None
         self.strokes_canvas_photo = None
         self.strokes_canvas_item = None
-        self.preview_image = None
+        self.strokes_layer = None
         if hasattr(self, "canvas"):
             self.canvas.delete("camera-feed")
             self.canvas.delete("stroke-layer")
+            self._draw_board()
 
     def _build_game_panel(self) -> None:
         separator = ctk.CTkFrame(self.right, height=1, fg_color=BORDER_COLOR)
