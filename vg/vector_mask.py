@@ -70,6 +70,27 @@ class VectorMask:
         kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (size, size))
         return VectorMask(cv2.dilate(self.pixels.astype(np.uint8), kernel) > 0)
 
+    def normalized(self, width: int = 384, height: int = 384, padding: float = 0.1) -> VectorMask:
+        ys, xs = np.where(self.pixels)
+        if not len(xs):
+            return VectorMask.empty(width, height)
+        left, right = int(xs.min()), int(xs.max()) + 1
+        top, bottom = int(ys.min()), int(ys.max()) + 1
+        cropped = self.pixels[top:bottom, left:right].astype(np.uint8)
+        source_height, source_width = cropped.shape
+        margin = max(2, round(min(width, height) * padding))
+        available_width = max(1, width - margin * 2)
+        available_height = max(1, height - margin * 2)
+        scale = min(available_width / source_width, available_height / source_height)
+        target_width = max(1, min(available_width, round(source_width * scale)))
+        target_height = max(1, min(available_height, round(source_height * scale)))
+        resized = cv2.resize(cropped, (target_width, target_height), interpolation=cv2.INTER_NEAREST)
+        canvas = np.zeros((height, width), dtype=np.uint8)
+        offset_x = (width - target_width) // 2
+        offset_y = (height - target_height) // 2
+        canvas[offset_y:offset_y + target_height, offset_x:offset_x + target_width] = resized
+        return VectorMask(canvas > 0)
+
     def iou(self, other: VectorMask) -> float:
         right = other.resized(self.width, self.height).pixels
         union = np.logical_or(self.pixels, right).sum()
