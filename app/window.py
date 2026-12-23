@@ -407,8 +407,8 @@ class VisionPaintWindow(ctk.CTk):
             for x, y in shape:
                 points.extend((offset_x + x * scale, offset_y + y * scale))
             if len(points) >= 4:
-                canvas.create_line(*points, fill="#9CB9ED", width=2, smooth=True, splinesteps=12, tags=("reference",))
-                if index in item.closed:
+                canvas.create_line(*points, fill="#9CB9ED", width=2, smooth=False, tags=("reference",))
+                if index in item.closed and shape[0] != shape[-1]:
                     canvas.create_line(points[-2], points[-1], points[0], points[1], fill="#9CB9ED", width=2, tags=("reference",))
             elif len(points) == 2:
                 canvas.create_oval(points[0] - 2, points[1] - 2, points[0] + 2, points[1] + 2, fill="#9CB9ED", outline="")
@@ -747,9 +747,9 @@ class VisionPaintWindow(ctk.CTk):
         if not self.strokes or not any(stroke.points and not stroke.erase for stroke in self.strokes):
             self.score_value.configure(text="Сначала нарисуйте что-нибудь на холсте", text_color="#FF9587")
             return
-        drawing = self._render_strokes_mask()
-        target = self.current_template.rasterize()
-        tolerant_iou, tolerant_dice = drawing.tolerant_scores(target, tolerance=14)
+        drawing = self._render_strokes_mask().normalized()
+        target = self.current_template.rasterize().normalized()
+        tolerant_iou, tolerant_dice = drawing.tolerant_scores(target, tolerance=9)
         score = (tolerant_iou + tolerant_dice) / 2
         strict_iou = drawing.iou(target)
         strict_dice = drawing.dice(target)
