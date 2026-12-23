@@ -20,7 +20,6 @@ class HandFrame:
     pointer: tuple[float, float] | None
     gesture: Gesture
     fps: float
-    landmarks: tuple[tuple[float, float], ...] | None = None
 
 
 class HandTracker:
@@ -153,8 +152,6 @@ class HandTracker:
                     pointer = smoothed
                     gesture = detector.classify(coords)
                     landmark_points = tuple((float(point[0]), float(point[1])) for point in coords)
-                    px = int(pointer[0] * self.width)
-                    py = int(pointer[1] * self.height)
                 else:
                     smoothed = None
                     landmark_history.clear()
@@ -175,7 +172,7 @@ class HandTracker:
                 current = time.perf_counter()
                 elapsed = max(current - previous, 1e-6)
                 previous = current
-                self._publish(HandFrame(cv2.cvtColor(image, cv2.COLOR_BGR2RGB), pointer, gesture, 1.0 / elapsed, landmark_points))
+                self._publish(HandFrame(cv2.cvtColor(image, cv2.COLOR_BGR2RGB), pointer, gesture, 1.0 / elapsed))
         except Exception as error:
             self.error = f"Ошибка трекера: {error}"
         finally:
