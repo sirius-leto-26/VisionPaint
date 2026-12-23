@@ -125,7 +125,7 @@ class MaskTemplate:
     paths: tuple[Path, ...]
     closed: frozenset[int] = frozenset()
 
-    def rasterize(self, width: int = 512, height: int = 384, thickness: int = 14) -> VectorMask:
+    def rasterize(self, width: int = 512, height: int = 512, thickness: int = 14) -> VectorMask:
         image = np.zeros((height, width), dtype=np.uint8)
         for index, path in enumerate(self.paths):
             coords = np.array(
