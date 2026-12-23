@@ -76,9 +76,9 @@ class VisionPaintWindow(ctk.CTk):
         self.active_camera_identity: str | None = None
         self.camera_canvas_photo: ImageTk.PhotoImage | None = None
         self.camera_canvas_item: int | None = None
-        self.strokes_canvas_photo: ImageTk.PhotoImage | None = None
-        self.strokes_canvas_item: int | None = None
         self.strokes_layer: Image.Image | None = None
+        self.stroke_tile_size = 128
+        self.stroke_tiles: dict[tuple[int, int], tuple[ImageTk.PhotoImage, int]] = {}
         self.gesture_miss_count = 0
         self.previous_gesture = Gesture.NONE
         self.last_pointer: tuple[float, float] | None = None
@@ -312,9 +312,8 @@ class VisionPaintWindow(ctk.CTk):
     def _clear_camera_frame(self) -> None:
         self.camera_canvas_photo = None
         self.camera_canvas_item = None
-        self.strokes_canvas_photo = None
-        self.strokes_canvas_item = None
         self.strokes_layer = None
+        self.stroke_tiles.clear()
         if hasattr(self, "canvas"):
             self.canvas.delete("camera-feed")
             self.canvas.delete("stroke-layer")
@@ -588,9 +587,10 @@ class VisionPaintWindow(ctk.CTk):
             if math.dist(last, point) * scale < 0.8:
                 return
         stroke.points.append(point)
-        if self.strokes_layer is None or self.strokes_canvas_photo is None:
+        if self.strokes_layer is None:
             self._draw_board()
-            return
+            if self.strokes_layer is None:
+                return
         x, y = self._denormalise(point)
         radius = stroke.width / 2
         fill = (0, 0, 0, 0) if stroke.erase else tuple(int(stroke.color[index:index + 2], 16) for index in (1, 3, 5)) + (255,)
@@ -604,7 +604,27 @@ class VisionPaintWindow(ctk.CTk):
             draw.line((x0, y0, x, y), fill=fill, width=stroke.width, joint="curve")
             for px, py in ((x0, y0), (x, y)):
                 draw.ellipse((px - radius, py - radius, px + radius, py + radius), fill=fill)
-        self.strokes_canvas_photo.paste(self.strokes_layer)
+        padding = max(2, int(radius + 2))
+        left = max(0, int(min(x0, x) - padding))
+        top = max(0, int(min(y0, y) - padding))
+        right = min(self.strokes_layer.width, int(max(x0, x) + padding + 1))
+        bottom = min(self.strokes_layer.height, int(max(y0, y) + padding + 1))
+        tile_size = self.stroke_tile_size
+        for tile_y in range(top // tile_size, (bottom - 1) // tile_size + 1):
+            for tile_x in range(left // tile_size, (right - 1) // tile_size + 1):
+                tile_left = tile_x * tile_size
+                tile_top = tile_y * tile_size
+                tile_right = min(tile_left + tile_size, self.strokes_layer.width)
+                tile_bottom = min(tile_top + tile_size, self.strokes_layer.height)
+                tile = self.strokes_layer.crop((tile_left, tile_top, tile_right, tile_bottom))
+                key = (tile_x, tile_y)
+                existing = self.stroke_tiles.get(key)
+                if existing is None:
+                    photo = ImageTk.PhotoImage(tile)
+                    item = self.canvas.create_image(tile_left, tile_top, image=photo, anchor="nw", tags=("stroke-layer",))
+                    self.stroke_tiles[key] = (photo, item)
+                else:
+                    existing[0].paste(tile)
 
     def _denormalise(self, point: tuple[float, float]) -> tuple[float, float]:
         width, height, pad_x, pad_y = self._canvas_size()
@@ -615,8 +635,7 @@ class VisionPaintWindow(ctk.CTk):
             return
         self.canvas.delete("all")
         self.camera_canvas_item = None
-        self.strokes_canvas_item = None
-        width = max(1, self.canvas.winfo_width())
+         width = max(1, self.canvas.winfo_width())
         height = max(1, self.canvas.winfo_height())
         if self.camera_canvas_photo is not None:
             self.camera_canvas_item = self.canvas.create_image(0, 0, image=self.camera_canvas_photo, anchor="nw", tags=("camera-feed",))
@@ -636,8 +655,18 @@ class VisionPaintWindow(ctk.CTk):
                 draw.line(points, fill=fill, width=stroke.width, joint="curve")
                 for x, y in (points[0], points[-1]):
                     draw.ellipse((x - radius, y - radius, x + radius, y + radius), fill=fill)
-        self.strokes_canvas_photo = ImageTk.PhotoImage(layer)
-        self.strokes_canvas_item = self.canvas.create_image(0, 0, image=self.strokes_canvas_photo, anchor="nw", tags=("stroke-layer",))
+        tile_size = self.stroke_tile_size
+        self.stroke_tiles.clear()
+        for tile_top in range(0, height, tile_size):
+            for tile_left in range(0, width, tile_size):
+                tile_right = min(tile_left + tile_size, width)
+                tile_bottom = min(tile_top + tile_size, height)
+                tile = layer.crop((tile_left, tile_top, tile_right, tile_bottom))
+                if tile.getchannel("A").getbbox() is None:
+                    continue
+                photo = ImageTk.PhotoImage(tile)
+                item = self.canvas.create_image(tile_left, tile_top, image=photo, anchor="nw", tags=("stroke-layer",))
+                self.stroke_tiles[(tile_left // tile_size, tile_top // tile_size)] = (photo, item)
         self._draw_hand_cursor()
 
     def _draw_hand_cursor(self) -> None:
