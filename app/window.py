@@ -71,6 +71,7 @@ class VisionPaintWindow(ctk.CTk):
         if self.current_color == "#20242E":
             self.current_color = PALETTE[-1]
         self.current_width = int(self.settings.get("width", 10))
+        self.current_eraser_width = int(self.settings.get("eraser_width", 28))
         self.camera: HandTracker | None = None
         self.active_camera_identity: str | None = None
         self.preview_image: ctk.CTkImage | None = None
@@ -87,6 +88,7 @@ class VisionPaintWindow(ctk.CTk):
         self._draw_board()
         self.protocol("WM_DELETE_WINDOW", self._close)
         self.after(33, self._tick)
+        self.after(350, self._toggle_camera)
 
     def _load_settings(self) -> dict:
         try:
@@ -96,7 +98,7 @@ class VisionPaintWindow(ctk.CTk):
 
     def _save_settings(self) -> None:
         SESSION_DIR.mkdir(parents=True, exist_ok=True)
-        self.settings.update({"color": self.current_color, "width": self.current_width, "mode": self.mode_var.get()})
+        self.settings.update({"color": self.current_color, "width": self.current_width, "eraser_width": self.current_eraser_width, "mode": self.mode_var.get()})
         SETTINGS_PATH.write_text(json.dumps(self.settings, ensure_ascii=False, indent=2), encoding="utf-8")
 
     def _load_scores(self) -> list[dict]:
@@ -119,10 +121,8 @@ class VisionPaintWindow(ctk.CTk):
         ctk.CTkLabel(header, text="✳", width=34, font=ctk.CTkFont(size=25, weight="bold"), text_color="#8AA8FF").grid(row=0, column=0, padx=(24, 4), pady=18, sticky="w")
         ctk.CTkLabel(header, text="VisionPaint", font=ctk.CTkFont(size=22, weight="bold"), text_color=PRIMARY_TEXT).grid(row=0, column=1, padx=(0, 10), pady=18, sticky="w")
         ctk.CTkLabel(header, text="Рисуйте движением руки", font=ctk.CTkFont(size=13), text_color=SECONDARY_TEXT).grid(row=0, column=2, padx=4, sticky="w")
-        self.status_label = ctk.CTkLabel(header, text="Камера выключена", text_color=SECONDARY_TEXT, font=ctk.CTkFont(size=13))
-        self.status_label.grid(row=0, column=3, padx=20, sticky="e")
-        self.start_button = ctk.CTkButton(header, text="Включить камеру", width=166, height=42, corner_radius=12, font=ctk.CTkFont(size=13, weight="bold"), command=self._toggle_camera)
-        self.start_button.grid(row=0, column=4, padx=(0, 24), pady=16)
+        self.status_label = ctk.CTkLabel(header, text="Запуск камеры…", text_color=SECONDARY_TEXT, font=ctk.CTkFont(size=13))
+        self.status_label.grid(row=0, column=3, padx=24, sticky="e")
 
         body = ctk.CTkFrame(self, fg_color="transparent")
         body.grid(row=1, column=0, sticky="nsew", padx=22, pady=20)
@@ -179,7 +179,13 @@ class VisionPaintWindow(ctk.CTk):
         self.width_slider = ctk.CTkSlider(self.left, from_=4, to=28, number_of_steps=12, variable=self.width_var, command=self._set_width)
         self.width_slider.pack(fill="x", padx=19, pady=(4, 2))
         self.width_label = ctk.CTkLabel(self.left, text=f"{self.current_width} px", text_color=SECONDARY_TEXT, font=ctk.CTkFont(size=12))
-        self.width_label.pack(anchor="e", padx=18, pady=(0, 12))
+        self.width_label.pack(anchor="e", padx=18, pady=(0, 9))
+        ctk.CTkLabel(self.left, text="РАЗМЕР ЛАСТИКА", font=ctk.CTkFont(size=10, weight="bold"), text_color=SUBTLE_TEXT).pack(anchor="w", padx=20, pady=(1, 4))
+        self.eraser_var = ctk.DoubleVar(value=self.current_eraser_width)
+        self.eraser_slider = ctk.CTkSlider(self.left, from_=8, to=64, number_of_steps=14, variable=self.eraser_var, command=self._set_eraser_width)
+        self.eraser_slider.pack(fill="x", padx=19, pady=(4, 2))
+        self.eraser_label = ctk.CTkLabel(self.left, text=f"{self.current_eraser_width} px", text_color=SECONDARY_TEXT, font=ctk.CTkFont(size=12))
+        self.eraser_label.pack(anchor="e", padx=18, pady=(0, 9))
         actions = ctk.CTkFrame(self.left, fg_color="transparent")
         actions.pack(fill="x", padx=15, pady=(5, 16))
         ctk.CTkButton(actions, text="Отменить", fg_color=CONTROL_BACKGROUND, hover_color=CONTROL_HOVER, text_color=PRIMARY_TEXT, command=self._undo).pack(side="left", expand=True, fill="x", padx=(0, 5))
@@ -187,7 +193,7 @@ class VisionPaintWindow(ctk.CTk):
         ctk.CTkButton(self.left, text="↓   Сохранить рисунок", height=40, corner_radius=10, font=ctk.CTkFont(size=12, weight="bold"), command=self._save_image).pack(fill="x", padx=16, pady=(0, 13))
         ctk.CTkFrame(self.left, height=1, fg_color=BORDER_COLOR).pack(fill="x", padx=18, pady=(1, 14))
         ctk.CTkLabel(self.left, text="ЖЕСТЫ", font=ctk.CTkFont(size=10, weight="bold"), text_color=SUBTLE_TEXT).pack(anchor="w", padx=20, pady=(0, 8))
-        gesture_rows = (("☝", "Указательный", "рисовать"), ("✊", "Кулак", "стирать"), ("🤏", "Щепотка", "сменить цвет"), ("👋", "Взмах ладонью", "очистить холст"))
+        gesture_rows = (("☝", "Указательный", "рисовать"), ("✌", "Указательный + средний", "перемещать курсор"), ("✊", "Кулак", "стирать"))
         for icon, name, action in gesture_rows:
             row = ctk.CTkFrame(self.left, fg_color="transparent")
             row.pack(fill="x", padx=17, pady=4)
@@ -200,8 +206,10 @@ class VisionPaintWindow(ctk.CTk):
 
     def _build_camera_panel(self) -> None:
         ctk.CTkLabel(self.right, text="КАМЕРА", font=ctk.CTkFont(size=10, weight="bold"), text_color=SUBTLE_TEXT).pack(anchor="w", padx=20, pady=(20, 10))
-        self.preview = ctk.CTkLabel(self.right, text="Включите камеру,\nчтобы начать рисовать", width=226, height=138, corner_radius=12, fg_color="#0B1018", text_color=SECONDARY_TEXT, font=ctk.CTkFont(size=12))
-        self.preview.pack(fill="x", padx=18, pady=(0, 10))
+        self.preview_frame = ctk.CTkFrame(self.right, fg_color="#0B1018", corner_radius=12, border_width=3, border_color="#E45B5B")
+        self.preview_frame.pack(fill="x", padx=18, pady=(0, 10))
+        self.preview = ctk.CTkLabel(self.preview_frame, text="Ожидание камеры…", width=218, height=164, corner_radius=9, fg_color="#0B1018", text_color=SECONDARY_TEXT, font=ctk.CTkFont(size=12))
+        self.preview.pack(fill="both", expand=True)
         self.gesture_status = ctk.CTkLabel(self.right, text="Рука не отслеживается", font=ctk.CTkFont(size=12), text_color=SECONDARY_TEXT)
         self.gesture_status.pack(anchor="w", padx=19, pady=(0, 12))
         camera_row = ctk.CTkFrame(self.right, fg_color="transparent")
@@ -313,7 +321,7 @@ class VisionPaintWindow(ctk.CTk):
         self.challenge_name.pack(anchor="w", padx=20, pady=(4, 3))
         self.challenge_hint = ctk.CTkLabel(self.right, text="Выберите фигуру и попробуйте её нарисовать", font=ctk.CTkFont(size=11), text_color=SECONDARY_TEXT, wraplength=225, justify="left")
         self.challenge_hint.pack(anchor="w", padx=20, pady=(0, 11))
-        self.template_preview = tk.Canvas(self.right, width=226, height=112, background="#101722", highlightthickness=0)
+        self.template_preview = tk.Canvas(self.right, width=226, height=170, background="#101722", highlightthickness=0)
         self.template_preview.pack(fill="x", padx=18, pady=(0, 12))
         self.template_preview.bind("<Configure>", lambda _event: self._draw_template_preview(self.current_template))
         self.score_value = ctk.CTkLabel(self.right, text="Оценка появится после проверки", font=ctk.CTkFont(size=12), text_color=SECONDARY_TEXT, wraplength=220, justify="left")
@@ -369,12 +377,13 @@ class VisionPaintWindow(ctk.CTk):
         canvas.create_text(10, 9, text="ЭТАЛОН", anchor="nw", fill=SUBTLE_TEXT, font=("Segoe UI", 8, "bold"))
         width = max(1, canvas.winfo_width())
         height = max(1, canvas.winfo_height())
-        scale_x = max(1, width - 34)
-        scale_y = max(1, height - 31)
+        scale = min(max(1, width - 34) / 4, max(1, height - 31) / 3)
+        offset_x = (width - 4 * scale) / 2
+        offset_y = 23 + (height - 31 - 3 * scale) / 2
         for index, shape in enumerate(item.paths):
             points = []
             for x, y in shape:
-                points.extend((17 + x * scale_x, 23 + y * scale_y))
+                points.extend((offset_x + x * 4 * scale, offset_y + y * 3 * scale))
             if len(points) >= 4:
                 canvas.create_line(*points, fill="#9CB9ED", width=2, smooth=True, splinesteps=12, tags=("reference",))
                 if index in item.closed:
@@ -405,6 +414,12 @@ class VisionPaintWindow(ctk.CTk):
     def _set_width(self, value: float) -> None:
         self.current_width = int(value)
         self.width_label.configure(text=f"{self.current_width} px")
+        self._save_settings()
+
+    def _set_eraser_width(self, value: float) -> None:
+        self.current_eraser_width = int(value)
+        self.eraser_label.configure(text=f"{self.current_eraser_width} px")
+        self._save_settings()
 
     def _set_camera_status(self, text: str, color: str = SECONDARY_TEXT) -> None:
         self.status_label.configure(text=text, text_color=color)
@@ -414,8 +429,8 @@ class VisionPaintWindow(ctk.CTk):
             self.camera.stop()
             self.camera = None
             self.active_camera_identity = None
-            self.start_button.configure(text="Включить камеру")
             self.preview.configure(image=None, text="Камера выключена")
+            self.preview_frame.configure(border_color="#E45B5B")
             self.preview_image = None
             self._set_camera_status("Камера выключена")
             self.gesture_status.configure(text="Рука не отслеживается", text_color=SECONDARY_TEXT)
@@ -438,7 +453,6 @@ class VisionPaintWindow(ctk.CTk):
             self.active_camera_identity = None
             messagebox.showerror("VisionPaint", str(error), parent=self)
             return
-        self.start_button.configure(text="Выключить камеру")
         self._set_camera_status("Подключаем камеру…", "#E6AD57")
 
     def _change_camera(self, value: str) -> None:
@@ -470,7 +484,7 @@ class VisionPaintWindow(ctk.CTk):
                     self.camera.stop()
                     self.camera = None
                     self.active_camera_identity = None
-                    self.start_button.configure(text="Включить камеру")
+                    self.preview_frame.configure(border_color="#E45B5B")
                 else:
                     packet = self.camera.read_latest()
                     if packet is not None:
@@ -480,9 +494,11 @@ class VisionPaintWindow(ctk.CTk):
             self.after(33, self._tick)
 
     def _update_preview(self, packet: HandFrame) -> None:
-        image = Image.fromarray(packet.image).resize((218, 135), Image.Resampling.BILINEAR)
+        image = Image.fromarray(packet.image).resize((218, 164), Image.Resampling.BILINEAR)
+        active = packet.gesture in (Gesture.DRAW, Gesture.MOVE, Gesture.ERASE)
+        self.preview_frame.configure(border_color="#39C978" if active else "#E45B5B")
         if self.preview_image is None:
-            self.preview_image = ctk.CTkImage(light_image=image, dark_image=image, size=(218, 135))
+            self.preview_image = ctk.CTkImage(light_image=image, dark_image=image, size=(218, 164))
             self.preview.configure(image=self.preview_image, text="")
         else:
             self.preview_image.configure(light_image=image, dark_image=image)
@@ -509,29 +525,33 @@ class VisionPaintWindow(ctk.CTk):
 
     def _process_hand(self, packet: HandFrame) -> None:
         gesture = packet.gesture
-        if gesture == Gesture.PALETTE and self.previous_gesture != Gesture.PALETTE:
-            self._cycle_color()
-        if gesture == Gesture.CLEAR and self.previous_gesture != Gesture.CLEAR:
-            self._clear_board()
-        if packet.pointer is None:
+        if packet.pointer is None or gesture == Gesture.NONE:
             self.hand_cursor = None
             self.active_stroke = None
             self.last_pointer = None
+        elif gesture == Gesture.MOVE:
+            x, y = self._from_camera(packet.pointer)
+            self.hand_cursor = (x, y, False)
+            self.active_stroke = None
+            self.last_pointer = None
+            self._draw_hand_cursor()
         elif gesture in (Gesture.DRAW, Gesture.ERASE):
             x, y = self._from_camera(packet.pointer)
             erase = gesture == Gesture.ERASE
             self.hand_cursor = (x, y, erase)
+            stroke_width = self.current_eraser_width if erase else self.current_width
             if self.active_stroke is None or self.active_stroke.erase != erase:
-                self.active_stroke = Stroke([], self.current_color, max(10, self.current_width + 10) if erase else self.current_width, erase)
+                self.active_stroke = Stroke([], self.current_color, stroke_width, erase)
                 self.strokes.append(self.active_stroke)
                 self.last_pointer = None
+            self.active_stroke.width = stroke_width
             self._append_point(self.active_stroke, x, y)
             self._draw_hand_cursor()
         else:
             self.hand_cursor = None
             self.active_stroke = None
             self.last_pointer = None
-        if gesture not in (Gesture.DRAW, Gesture.ERASE) or packet.pointer is None:
+        if gesture == Gesture.NONE or packet.pointer is None:
             self.canvas.delete("hand-cursor")
         self.previous_gesture = gesture
 
@@ -584,7 +604,7 @@ class VisionPaintWindow(ctk.CTk):
         if self.hand_cursor is None:
             return
         x, y, erase = self.hand_cursor
-        radius = max(7, (max(10, self.current_width + 10) if erase else self.current_width) / 2)
+        radius = max(7, (self.current_eraser_width if erase else self.current_width) / 2)
         if erase:
             self.canvas.create_oval(x - radius, y - radius, x + radius, y + radius, outline="#0A0F16", width=5, tags=("hand-cursor",))
             self.canvas.create_oval(x - radius, y - radius, x + radius, y + radius, outline="#F2C879", width=2, dash=(4, 3), tags=("hand-cursor",))
