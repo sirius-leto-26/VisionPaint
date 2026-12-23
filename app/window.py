@@ -609,9 +609,7 @@ class VisionPaintWindow(ctk.CTk):
         top = max(0, int(min(y0, y) - padding))
         right = min(self.strokes_layer.width, int(max(x0, x) + padding + 1))
         bottom = min(self.strokes_layer.height, int(max(y0, y) + padding + 1))
-        if right > left and bottom > top:
-            patch = self.strokes_layer.crop((left, top, right, bottom))
-            self.strokes_canvas_photo.paste(patch, (left, top, right, bottom))
+        self.strokes_canvas_photo.paste(self.strokes_layer)
 
     def _denormalise(self, point: tuple[float, float]) -> tuple[float, float]:
         width, height, pad_x, pad_y = self._canvas_size()
