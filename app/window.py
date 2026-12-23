@@ -76,6 +76,7 @@ class VisionPaintWindow(ctk.CTk):
         self.active_camera_identity: str | None = None
         self.camera_canvas_photo: ImageTk.PhotoImage | None = None
         self.camera_canvas_item: int | None = None
+        self.hand_cursor_items: tuple[int, int] | None = None
         self.strokes_layer: Image.Image | None = None
         self.stroke_tile_size = 128
         self.stroke_tiles: dict[tuple[int, int], tuple[ImageTk.PhotoImage, int]] = {}
@@ -508,7 +509,10 @@ class VisionPaintWindow(ctk.CTk):
         canvas_width = max(1, self.canvas.winfo_width())
         canvas_height = max(1, self.canvas.winfo_height())
         camera_image = Image.fromarray(packet.image).resize((canvas_width, canvas_height), Image.Resampling.BILINEAR)
-        self.camera_canvas_photo = ImageTk.PhotoImage(camera_image)
+        if self.camera_canvas_photo is None or self.camera_canvas_photo.width() != canvas_width or self.camera_canvas_photo.height() != canvas_height:
+            self.camera_canvas_photo = ImageTk.PhotoImage(camera_image)
+        else:
+            self.camera_canvas_photo.paste(camera_image)
         if self.camera_canvas_item is None:
             self.camera_canvas_item = self.canvas.create_image(0, 0, image=self.camera_canvas_photo, anchor="nw", tags=("camera-feed",))
             self.canvas.tag_lower(self.camera_canvas_item)
@@ -575,7 +579,7 @@ class VisionPaintWindow(ctk.CTk):
             self._append_point(self.active_stroke, x, y)
             self._draw_hand_cursor()
         if packet.pointer is None or (gesture == Gesture.NONE and self.gesture_miss_count > 4):
-            self.canvas.delete("hand-cursor")
+            self._draw_hand_cursor()
         self.previous_gesture = gesture
 
     def _append_point(self, stroke: Stroke, x: float, y: float) -> None:
@@ -635,6 +639,7 @@ class VisionPaintWindow(ctk.CTk):
             return
         self.canvas.delete("all")
         self.camera_canvas_item = None
+        self.hand_cursor_items = None
         width = max(1, self.canvas.winfo_width())
         height = max(1, self.canvas.winfo_height())
         if self.camera_canvas_photo is not None:
@@ -672,17 +677,30 @@ class VisionPaintWindow(ctk.CTk):
     def _draw_hand_cursor(self) -> None:
         if not hasattr(self, "canvas"):
             return
-        self.canvas.delete("hand-cursor")
         if self.hand_cursor is None:
+            if self.hand_cursor_items is not None:
+                for item in self.hand_cursor_items:
+                    self.canvas.delete(item)
+                self.hand_cursor_items = None
             return
         x, y, erase = self.hand_cursor
         radius = max(7, (self.current_eraser_width if erase else self.current_width) / 2)
-        if erase:
-            self.canvas.create_oval(x - radius, y - radius, x + radius, y + radius, outline="#0A0F16", width=5, tags=("hand-cursor",))
-            self.canvas.create_oval(x - radius, y - radius, x + radius, y + radius, outline="#F2C879", width=2, dash=(4, 3), tags=("hand-cursor",))
+        bounds = (x - radius, y - radius, x + radius, y + radius)
+        if self.hand_cursor_items is None:
+            outer = self.canvas.create_oval(*bounds, tags=("hand-cursor",))
+            inner = self.canvas.create_oval(*bounds, tags=("hand-cursor",))
+            self.hand_cursor_items = (outer, inner)
         else:
-            self.canvas.create_oval(x - radius, y - radius, x + radius, y + radius, fill=self.current_color, outline="#0A0F16", width=4, tags=("hand-cursor",))
-            self.canvas.create_oval(x - radius, y - radius, x + radius, y + radius, outline="#F1F4F9", width=2, tags=("hand-cursor",))
+            outer, inner = self.hand_cursor_items
+            self.canvas.coords(outer, *bounds)
+            self.canvas.coords(inner, *bounds)
+        outer, inner = self.hand_cursor_items
+        if erase:
+            self.canvas.itemconfigure(outer, fill="", outline="#0A0F16", width=5)
+            self.canvas.itemconfigure(inner, fill="", outline="#F2C879", width=2, dash=(4, 3))
+        else:
+            self.canvas.itemconfigure(outer, fill=self.current_color, outline="#0A0F16", width=4)
+            self.canvas.itemconfigure(inner, fill="", outline="#F1F4F9", width=2, dash=())
 
     def _mouse_start(self, event: tk.Event) -> None:
         self.mouse_drawing = True
