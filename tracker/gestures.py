@@ -30,8 +30,10 @@ class GestureDetector:
     @classmethod
     def _is_extended(cls, points: Sequence[Sequence[float]], mcp: int, pip: int, tip: int, palm: float) -> bool:
         angle = cls._angle(points[mcp], points[pip], points[tip])
-        reach = math.dist(points[mcp], points[tip])
-        return angle >= 145.0 and reach >= palm * 0.42
+        wrist_reach = math.dist(points[0], points[tip])
+        pip_reach = math.dist(points[0], points[pip])
+        segment_reach = math.dist(points[pip], points[tip])
+        return angle >= 135.0 and wrist_reach >= pip_reach + palm * 0.18 and segment_reach >= palm * 0.28
 
     def classify(self, points: Sequence[Sequence[float]], now: float | None = None) -> Gesture:
         palm = max(math.dist(points[5], points[17]), 0.035)
