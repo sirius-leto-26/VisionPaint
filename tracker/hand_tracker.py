@@ -101,7 +101,7 @@ class HandTracker:
             previous = time.perf_counter()
             smoothed: tuple[float, float] | None = None
             landmark_history: deque[np.ndarray] = deque(maxlen=3)
-            pointer_history: deque[tuple[float, float]] = deque(maxlen=5)
+            pointer_history: deque[tuple[float, float]] = deque(maxlen=3)
             while not self.stop_event.is_set():
                 ok, image = capture.read()
                 if not ok:
@@ -136,7 +136,7 @@ class HandTracker:
                         smoothed = pointer
                     else:
                         movement = math.dist(pointer, smoothed)
-                        alpha = min(0.72, max(0.24, 0.24 + movement * 2.8))
+                        alpha = min(0.9, max(0.52, 0.52 + movement * 3.2))
                         smoothed = (alpha * pointer[0] + (1 - alpha) * smoothed[0], alpha * pointer[1] + (1 - alpha) * smoothed[1])
                     pointer = smoothed
                     gesture = detector.classify(coords)
