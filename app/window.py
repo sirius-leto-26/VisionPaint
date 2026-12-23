@@ -727,13 +727,26 @@ class VisionPaintWindow(ctk.CTk):
         self.mouse_drawing = False
         self.mouse_stroke = None
 
-    def _render_strokes_mask(self, width: int = 512, height: int = 384) -> VectorMask:
+    def _render_strokes_mask(self, width: int = 512, height: int = 512) -> VectorMask:
         image = np.zeros((height, width), dtype=np.uint8)
+        _, _, pad_x, pad_y = self._canvas_size()
+        usable_width = max(1, self.canvas.winfo_width() - 2 * pad_x)
+        usable_height = max(1, self.canvas.winfo_height() - 2 * pad_y)
+        vertical_scale = usable_height / usable_width
         for stroke in self.strokes:
             if not stroke.points:
                 continue
-            coordinates = np.array([[round(x * (width - 1)), round(y * (height - 1))] for x, y in stroke.points], dtype=np.int32)
-            pen_width = max(5, round(stroke.width * width / max(1, self.canvas.winfo_width())))
+            coordinates = np.array(
+                [
+                    [
+                        round(x * (width - 1)),
+                        round((0.5 + (y - 0.5) * vertical_scale) * (height - 1)),
+                    ]
+                    for x, y in stroke.points
+                ],
+                dtype=np.int32,
+            )
+            pen_width = max(5, round(stroke.width * width / usable_width))
             color = 0 if stroke.erase else 255
             if len(coordinates) == 1:
                 cv2.circle(image, tuple(coordinates[0]), pen_width // 2, color, -1, cv2.LINE_AA)
