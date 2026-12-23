@@ -79,6 +79,7 @@ class VisionPaintWindow(ctk.CTk):
         self.camera_canvas_item: int | None = None
         self.strokes_canvas_photo: ImageTk.PhotoImage | None = None
         self.strokes_canvas_item: int | None = None
+        self.strokes_layer: Image.Image | None = None
         self.gesture_miss_count = 0
         self.previous_gesture = Gesture.NONE
         self.last_pointer: tuple[float, float] | None = None
@@ -140,7 +141,7 @@ class VisionPaintWindow(ctk.CTk):
         self.left.grid_propagate(False)
         self._build_controls()
 
-        board_panel = ctk.CTkFrame(body, fg_color=PANEL_BACKGROUND, corner_radius=18, border_width=1, border_color=BORDER_COLOR)
+        board_panel = ctk.CTkFrame(body, fg_color=PANEL_BACKGROUND, corner_radius=18, border_width=3, border_color=BORDER_COLOR)
         board_panel.grid(row=0, column=1, sticky="nsew", padx=(0, 16))
         self.board_panel = board_panel
         board_panel.grid_rowconfigure(1, weight=1)
@@ -212,10 +213,6 @@ class VisionPaintWindow(ctk.CTk):
 
     def _build_camera_panel(self) -> None:
         ctk.CTkLabel(self.right, text="КАМЕРА", font=ctk.CTkFont(size=10, weight="bold"), text_color=SUBTLE_TEXT).pack(anchor="w", padx=20, pady=(20, 10))
-        self.preview_frame = ctk.CTkFrame(self.right, fg_color="#0B1018", corner_radius=12, border_width=3, border_color="#E45B5B")
-        self.preview_frame.pack(fill="x", padx=18, pady=(0, 10))
-        self.preview = ctk.CTkLabel(self.preview_frame, text="Ожидание камеры…", width=218, height=164, corner_radius=9, fg_color="#0B1018", text_color=SECONDARY_TEXT, font=ctk.CTkFont(size=12))
-        self.preview.pack(fill="both", expand=True)
         self.gesture_status = ctk.CTkLabel(self.right, text="Рука не отслеживается", font=ctk.CTkFont(size=12), text_color=SECONDARY_TEXT)
         self.gesture_status.pack(anchor="w", padx=19, pady=(0, 12))
         camera_row = ctk.CTkFrame(self.right, fg_color="transparent")
@@ -278,7 +275,6 @@ class VisionPaintWindow(ctk.CTk):
             self.camera_option.configure(values=["Камеры не найдены"], state="disabled")
             self.camera_dropdown.configure(values=["Камеры не найдены"])
             self.camera_var.set("Камеры не найдены")
-            self.preview.configure(text="Не удалось получить список камер")
             self.gesture_status.configure(text=str(error), text_color="#FF9587", wraplength=220)
             return
         names: dict[str, int] = {}
@@ -295,7 +291,6 @@ class VisionPaintWindow(ctk.CTk):
             self.camera_option.configure(values=labels, state="disabled")
             self.camera_dropdown.configure(values=labels)
             self.camera_var.set(labels[0])
-            self.preview.configure(text="Подключите веб-камеру")
             return
         selected_key = self.settings.get("camera_key")
         self.selected_camera = next((device for device in devices if device.identity == selected_key), devices[0])
@@ -324,8 +319,6 @@ class VisionPaintWindow(ctk.CTk):
         if hasattr(self, "canvas"):
             self.canvas.delete("camera-feed")
             self.canvas.delete("stroke-layer")
-        if hasattr(self, "preview"):
-            self.preview.configure(image=None, text="Ожидание камеры…")
 
     def _build_game_panel(self) -> None:
         separator = ctk.CTkFrame(self.right, height=1, fg_color=BORDER_COLOR)
@@ -448,8 +441,6 @@ class VisionPaintWindow(ctk.CTk):
             self.camera = None
             self.active_camera_identity = None
             self._clear_camera_frame()
-            self.preview.configure(image=None, text="Камера выключена")
-            self.preview_frame.configure(border_color="#E45B5B")
             self._set_camera_status("Камера выключена")
             self.gesture_status.configure(text="Рука не отслеживается", text_color=SECONDARY_TEXT)
             self.active_stroke = None
@@ -502,7 +493,6 @@ class VisionPaintWindow(ctk.CTk):
                     self.camera.stop()
                     self.camera = None
                     self.active_camera_identity = None
-                    self.preview_frame.configure(border_color="#E45B5B")
                     self._clear_camera_frame()
                 else:
                     packet = self.camera.read_latest()
@@ -515,7 +505,6 @@ class VisionPaintWindow(ctk.CTk):
     def _update_preview(self, packet: HandFrame) -> None:
         active = packet.gesture in (Gesture.DRAW, Gesture.MOVE, Gesture.ERASE)
         border = "#39C978" if active else "#E45B5B"
-        self.preview_frame.configure(border_color=border)
         self.board_panel.configure(border_color=border)
         canvas_width = max(1, self.canvas.winfo_width())
         canvas_height = max(1, self.canvas.winfo_height())
@@ -527,12 +516,6 @@ class VisionPaintWindow(ctk.CTk):
         else:
             self.canvas.itemconfigure(self.camera_canvas_item, image=self.camera_canvas_photo)
             self.canvas.coords(self.camera_canvas_item, 0, 0)
-        image = Image.fromarray(packet.image).resize((218, 164), Image.Resampling.BILINEAR)
-        if self.preview_image is None:
-            self.preview_image = ctk.CTkImage(light_image=image, dark_image=image, size=(218, 164))
-            self.preview.configure(image=self.preview_image, text="")
-        else:
-            self.preview_image.configure(light_image=image, dark_image=image)
         self._set_camera_status(f"Камера работает  ·  {packet.fps:.0f} кадр/с", "#72D3A5")
         if packet.pointer is None:
             self.gesture_status.configure(text="Рука не отслеживается", text_color=SECONDARY_TEXT)
@@ -605,7 +588,21 @@ class VisionPaintWindow(ctk.CTk):
             if math.dist(last, point) * scale < 0.8:
                 return
         stroke.points.append(point)
-        self._draw_board()
+        if self.strokes_layer is None or self.strokes_canvas_photo is None:
+            self._draw_board()
+            return
+        x, y = self._denormalise(point)
+        radius = stroke.width / 2
+        fill = (0, 0, 0, 0) if stroke.erase else tuple(int(stroke.color[index:index + 2], 16) for index in (1, 3, 5)) + (255,)
+        draw = ImageDraw.Draw(self.strokes_layer)
+        if len(stroke.points) == 1:
+            draw.ellipse((x - radius, y - radius, x + radius, y + radius), fill=fill)
+        else:
+            x0, y0 = self._denormalise(stroke.points[-2])
+            draw.line((x0, y0, x, y), fill=fill, width=stroke.width, joint="curve")
+            for px, py in ((x0, y0), (x, y)):
+                draw.ellipse((px - radius, py - radius, px + radius, py + radius), fill=fill)
+        self.strokes_canvas_photo.paste(self.strokes_layer)
 
     def _denormalise(self, point: tuple[float, float]) -> tuple[float, float]:
         width, height, pad_x, pad_y = self._canvas_size()
@@ -622,6 +619,7 @@ class VisionPaintWindow(ctk.CTk):
         if self.camera_canvas_photo is not None:
             self.camera_canvas_item = self.canvas.create_image(0, 0, image=self.camera_canvas_photo, anchor="nw", tags=("camera-feed",))
         layer = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+        self.strokes_layer = layer
         draw = ImageDraw.Draw(layer)
         for stroke in self.strokes:
             if not stroke.points:
