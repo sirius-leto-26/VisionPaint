@@ -162,13 +162,12 @@ class HandTracker:
                 if landmark_points is not None:
                     points = [(round(x * (self.width - 1)), round(y * (self.height - 1))) for x, y in landmark_points]
                     for start, end in hand_connections:
-                        cv2.line(image, points[start], points[end], (32, 52, 65), 5, cv2.LINE_AA)
-                        cv2.line(image, points[start], points[end], (225, 244, 255), 2, cv2.LINE_AA)
+                        cv2.line(image, points[start], points[end], (48, 61, 70), 3, cv2.LINE_AA)
+                        cv2.line(image, points[start], points[end], (170, 194, 198), 1, cv2.LINE_AA)
                     for index, point in enumerate(points):
-                        radius = 5 if index in (4, 8, 12, 16, 20) else 4
-                        cv2.circle(image, point, radius + 2, (32, 52, 65), -1, cv2.LINE_AA)
-                        cv2.circle(image, point, radius, (76, 222, 208), -1, cv2.LINE_AA)
-                        cv2.circle(image, point, max(1, radius // 2), (245, 255, 255), -1, cv2.LINE_AA)
+                        radius = 3 if index in (4, 8, 12, 16, 20) else 2
+                        cv2.circle(image, point, radius + 1, (42, 55, 62), -1, cv2.LINE_AA)
+                        cv2.circle(image, point, radius, (112, 177, 174), -1, cv2.LINE_AA)
                 current = time.perf_counter()
                 elapsed = max(current - previous, 1e-6)
                 previous = current
