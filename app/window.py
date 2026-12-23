@@ -604,11 +604,6 @@ class VisionPaintWindow(ctk.CTk):
             draw.line((x0, y0, x, y), fill=fill, width=stroke.width, joint="curve")
             for px, py in ((x0, y0), (x, y)):
                 draw.ellipse((px - radius, py - radius, px + radius, py + radius), fill=fill)
-        padding = max(2, int(radius + 2))
-        left = max(0, int(min(x0, x) - padding))
-        top = max(0, int(min(y0, y) - padding))
-        right = min(self.strokes_layer.width, int(max(x0, x) + padding + 1))
-        bottom = min(self.strokes_layer.height, int(max(y0, y) + padding + 1))
         self.strokes_canvas_photo.paste(self.strokes_layer)
 
     def _denormalise(self, point: tuple[float, float]) -> tuple[float, float]:
