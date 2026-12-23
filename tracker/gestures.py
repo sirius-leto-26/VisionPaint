@@ -41,10 +41,10 @@ class GestureDetector:
             self._is_extended(points, 13, 14, 16, palm),
             self._is_extended(points, 17, 18, 20, palm),
         )
-        if extended == (True, False, False, False):
-            detected = Gesture.DRAW
-        elif extended == (True, True, False, False):
+        if extended[0] and extended[1]:
             detected = Gesture.MOVE
+        elif extended[0]:
+            detected = Gesture.DRAW
         elif not any(extended):
             detected = Gesture.ERASE
         else:
