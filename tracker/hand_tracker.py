@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import math
 import queue
 import threading
 import time
+from collections import deque
 from dataclasses import dataclass
 
 import cv2
@@ -98,6 +100,8 @@ class HandTracker:
             )
             previous = time.perf_counter()
             smoothed: tuple[float, float] | None = None
+            landmark_history: deque[np.ndarray] = deque(maxlen=3)
+            pointer_history: deque[tuple[float, float]] = deque(maxlen=5)
             while not self.stop_event.is_set():
                 ok, image = capture.read()
                 if not ok:
@@ -123,12 +127,17 @@ class HandTracker:
                     if selected >= 0:
                         landmarks = result.multi_hand_landmarks[selected]
                 if landmarks is not None:
-                    coords = [(point.x, point.y, point.z) for point in landmarks.landmark]
-                    pointer = (coords[8][0], coords[8][1])
+                    raw_coords = np.asarray([(point.x, point.y, point.z) for point in landmarks.landmark], dtype=np.float32)
+                    landmark_history.append(raw_coords)
+                    coords = np.median(np.stack(tuple(landmark_history)), axis=0).tolist()
+                    pointer_history.append((coords[8][0], coords[8][1]))
+                    pointer = (float(np.median([point[0] for point in pointer_history])), float(np.median([point[1] for point in pointer_history])))
                     if smoothed is None:
                         smoothed = pointer
                     else:
-                        smoothed = (0.32 * pointer[0] + 0.68 * smoothed[0], 0.32 * pointer[1] + 0.68 * smoothed[1])
+                        movement = math.dist(pointer, smoothed)
+                        alpha = min(0.72, max(0.24, 0.24 + movement * 2.8))
+                        smoothed = (alpha * pointer[0] + (1 - alpha) * smoothed[0], alpha * pointer[1] + (1 - alpha) * smoothed[1])
                     pointer = smoothed
                     gesture = detector.classify(coords)
                     px = int(pointer[0] * self.width)
@@ -136,7 +145,9 @@ class HandTracker:
                     cv2.circle(image, (px, py), 9, (50, 220, 255), -1, cv2.LINE_AA)
                 else:
                     smoothed = None
-                    detector.positions.clear()
+                    landmark_history.clear()
+                    pointer_history.clear()
+                    detector.reset()
                 current = time.perf_counter()
                 elapsed = max(current - previous, 1e-6)
                 previous = current
