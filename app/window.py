@@ -635,7 +635,7 @@ class VisionPaintWindow(ctk.CTk):
             return
         self.canvas.delete("all")
         self.camera_canvas_item = None
-         width = max(1, self.canvas.winfo_width())
+        width = max(1, self.canvas.winfo_width())
         height = max(1, self.canvas.winfo_height())
         if self.camera_canvas_photo is not None:
             self.camera_canvas_item = self.canvas.create_image(0, 0, image=self.camera_canvas_photo, anchor="nw", tags=("camera-feed",))
