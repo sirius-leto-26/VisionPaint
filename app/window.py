@@ -12,7 +12,7 @@ from typing import Callable
 import customtkinter as ctk
 import cv2
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageTk
 
 from app.CTkScrollableDropdown import CTkScrollableDropdown
 from app.cameras import CameraDevice, discover_cameras
@@ -75,6 +75,8 @@ class VisionPaintWindow(ctk.CTk):
         self.camera: HandTracker | None = None
         self.active_camera_identity: str | None = None
         self.preview_image: ctk.CTkImage | None = None
+        self.camera_canvas_photo: ImageTk.PhotoImage | None = None
+        self.camera_canvas_item: int | None = None
         self.previous_gesture = Gesture.NONE
         self.last_pointer: tuple[float, float] | None = None
         self.hand_cursor: tuple[float, float, bool] | None = None
@@ -137,6 +139,7 @@ class VisionPaintWindow(ctk.CTk):
 
         board_panel = ctk.CTkFrame(body, fg_color=PANEL_BACKGROUND, corner_radius=18, border_width=1, border_color=BORDER_COLOR)
         board_panel.grid(row=0, column=1, sticky="nsew", padx=(0, 16))
+        self.board_panel = board_panel
         board_panel.grid_rowconfigure(1, weight=1)
         board_panel.grid_columnconfigure(0, weight=1)
         board_header = ctk.CTkFrame(board_panel, fg_color="transparent")
@@ -306,7 +309,6 @@ class VisionPaintWindow(ctk.CTk):
         if self.camera is not None:
             self.camera.stop()
             self.camera = None
-        self.start_button.configure(text="Включить камеру")
         self._toggle_camera()
 
     def _build_game_panel(self) -> None:
@@ -377,13 +379,13 @@ class VisionPaintWindow(ctk.CTk):
         canvas.create_text(10, 9, text="ЭТАЛОН", anchor="nw", fill=SUBTLE_TEXT, font=("Segoe UI", 8, "bold"))
         width = max(1, canvas.winfo_width())
         height = max(1, canvas.winfo_height())
-        scale = min(max(1, width - 34) / 4, max(1, height - 31) / 3)
-        offset_x = (width - 4 * scale) / 2
-        offset_y = 23 + (height - 31 - 3 * scale) / 2
+        scale = min(max(1, width - 34), max(1, height - 31))
+        offset_x = (width - scale) / 2
+        offset_y = 23 + (height - 31 - scale) / 2
         for index, shape in enumerate(item.paths):
             points = []
             for x, y in shape:
-                points.extend((offset_x + x * 4 * scale, offset_y + y * 3 * scale))
+                points.extend((offset_x + x * scale, offset_y + y * scale))
             if len(points) >= 4:
                 canvas.create_line(*points, fill="#9CB9ED", width=2, smooth=True, splinesteps=12, tags=("reference",))
                 if index in item.closed:
@@ -494,9 +496,21 @@ class VisionPaintWindow(ctk.CTk):
             self.after(33, self._tick)
 
     def _update_preview(self, packet: HandFrame) -> None:
-        image = Image.fromarray(packet.image).resize((218, 164), Image.Resampling.BILINEAR)
         active = packet.gesture in (Gesture.DRAW, Gesture.MOVE, Gesture.ERASE)
-        self.preview_frame.configure(border_color="#39C978" if active else "#E45B5B")
+        border = "#39C978" if active else "#E45B5B"
+        self.preview_frame.configure(border_color=border)
+        self.board_panel.configure(border_color=border)
+        canvas_width = max(1, self.canvas.winfo_width())
+        canvas_height = max(1, self.canvas.winfo_height())
+        camera_image = Image.fromarray(packet.image).resize((canvas_width, canvas_height), Image.Resampling.BILINEAR)
+        self.camera_canvas_photo = ImageTk.PhotoImage(camera_image)
+        if self.camera_canvas_item is None:
+            self.camera_canvas_item = self.canvas.create_image(0, 0, image=self.camera_canvas_photo, anchor="nw", tags=("camera-feed",))
+            self.canvas.tag_lower(self.camera_canvas_item)
+        else:
+            self.canvas.itemconfigure(self.camera_canvas_item, image=self.camera_canvas_photo)
+            self.canvas.coords(self.camera_canvas_item, 0, 0)
+        image = Image.fromarray(packet.image).resize((218, 164), Image.Resampling.BILINEAR)
         if self.preview_image is None:
             self.preview_image = ctk.CTkImage(light_image=image, dark_image=image, size=(218, 164))
             self.preview.configure(image=self.preview_image, text="")
@@ -586,6 +600,9 @@ class VisionPaintWindow(ctk.CTk):
         if not hasattr(self, "canvas"):
             return
         self.canvas.delete("all")
+        self.camera_canvas_item = None
+        if self.camera_canvas_photo is not None:
+            self.camera_canvas_item = self.canvas.create_image(0, 0, image=self.camera_canvas_photo, anchor="nw", tags=("camera-feed",))
         for stroke in self.strokes:
             if not stroke.points:
                 continue
