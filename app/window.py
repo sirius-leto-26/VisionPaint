@@ -12,7 +12,7 @@ from typing import Callable
 import customtkinter as ctk
 import cv2
 import numpy as np
-from PIL import Image, ImageTk
+from PIL import Image, ImageDraw, ImageTk
 
 from app.CTkScrollableDropdown import CTkScrollableDropdown
 from app.cameras import CameraDevice, discover_cameras
@@ -77,6 +77,9 @@ class VisionPaintWindow(ctk.CTk):
         self.preview_image: ctk.CTkImage | None = None
         self.camera_canvas_photo: ImageTk.PhotoImage | None = None
         self.camera_canvas_item: int | None = None
+        self.strokes_canvas_photo: ImageTk.PhotoImage | None = None
+        self.strokes_canvas_item: int | None = None
+        self.gesture_miss_count = 0
         self.previous_gesture = Gesture.NONE
         self.last_pointer: tuple[float, float] | None = None
         self.hand_cursor: tuple[float, float, bool] | None = None
@@ -309,7 +312,20 @@ class VisionPaintWindow(ctk.CTk):
         if self.camera is not None:
             self.camera.stop()
             self.camera = None
+        self._clear_camera_frame()
         self._toggle_camera()
+
+    def _clear_camera_frame(self) -> None:
+        self.camera_canvas_photo = None
+        self.camera_canvas_item = None
+        self.strokes_canvas_photo = None
+        self.strokes_canvas_item = None
+        self.preview_image = None
+        if hasattr(self, "canvas"):
+            self.canvas.delete("camera-feed")
+            self.canvas.delete("stroke-layer")
+        if hasattr(self, "preview"):
+            self.preview.configure(image=None, text="Ожидание камеры…")
 
     def _build_game_panel(self) -> None:
         separator = ctk.CTkFrame(self.right, height=1, fg_color=BORDER_COLOR)
@@ -431,9 +447,9 @@ class VisionPaintWindow(ctk.CTk):
             self.camera.stop()
             self.camera = None
             self.active_camera_identity = None
+            self._clear_camera_frame()
             self.preview.configure(image=None, text="Камера выключена")
             self.preview_frame.configure(border_color="#E45B5B")
-            self.preview_image = None
             self._set_camera_status("Камера выключена")
             self.gesture_status.configure(text="Рука не отслеживается", text_color=SECONDARY_TEXT)
             self.active_stroke = None
@@ -487,6 +503,7 @@ class VisionPaintWindow(ctk.CTk):
                     self.camera = None
                     self.active_camera_identity = None
                     self.preview_frame.configure(border_color="#E45B5B")
+                    self._clear_camera_frame()
                 else:
                     packet = self.camera.read_latest()
                     if packet is not None:
@@ -539,7 +556,21 @@ class VisionPaintWindow(ctk.CTk):
 
     def _process_hand(self, packet: HandFrame) -> None:
         gesture = packet.gesture
-        if packet.pointer is None or gesture == Gesture.NONE:
+        if gesture == Gesture.NONE:
+            self.gesture_miss_count += 1
+            if self.active_stroke is not None and self.gesture_miss_count <= 4:
+                gesture = Gesture.ERASE if self.active_stroke.erase else Gesture.DRAW
+            elif self.gesture_miss_count > 4:
+                self.active_stroke = None
+                self.last_pointer = None
+        else:
+            self.gesture_miss_count = 0
+        if packet.pointer is None:
+            self.hand_cursor = None
+            if self.gesture_miss_count > 4 or gesture in (Gesture.MOVE, Gesture.NONE):
+                self.active_stroke = None
+                self.last_pointer = None
+        elif gesture == Gesture.NONE:
             self.hand_cursor = None
             self.active_stroke = None
             self.last_pointer = None
@@ -561,11 +592,7 @@ class VisionPaintWindow(ctk.CTk):
             self.active_stroke.width = stroke_width
             self._append_point(self.active_stroke, x, y)
             self._draw_hand_cursor()
-        else:
-            self.hand_cursor = None
-            self.active_stroke = None
-            self.last_pointer = None
-        if gesture == Gesture.NONE or packet.pointer is None:
+        if packet.pointer is None or (gesture == Gesture.NONE and self.gesture_miss_count > 4):
             self.canvas.delete("hand-cursor")
         self.previous_gesture = gesture
 
@@ -575,43 +602,42 @@ class VisionPaintWindow(ctk.CTk):
             last = stroke.points[-1]
             _, _, pad_x, pad_y = self._canvas_size()
             scale = min(max(1, self.canvas.winfo_width() - 2 * pad_x), max(1, self.canvas.winfo_height() - 2 * pad_y))
-            if math.dist(last, point) * scale < 2.0:
+            if math.dist(last, point) * scale < 0.8:
                 return
-            x0, y0 = self._denormalise(last)
-            self._draw_segment(stroke, x0, y0, x, y)
-        else:
-            self._draw_dot(stroke, x, y)
         stroke.points.append(point)
+        self._draw_board()
 
     def _denormalise(self, point: tuple[float, float]) -> tuple[float, float]:
         width, height, pad_x, pad_y = self._canvas_size()
         return (pad_x + point[0] * (width - 2 * pad_x), pad_y + point[1] * (height - 2 * pad_y))
-
-    def _draw_dot(self, stroke: Stroke, x: float, y: float) -> None:
-        half = stroke.width / 2
-        color = BOARD_BACKGROUND if stroke.erase else stroke.color
-        self.canvas.create_oval(x - half, y - half, x + half, y + half, fill=color, outline=color, tags=("stroke",))
-
-    def _draw_segment(self, stroke: Stroke, x0: float, y0: float, x1: float, y1: float) -> None:
-        color = BOARD_BACKGROUND if stroke.erase else stroke.color
-        self.canvas.create_line(x0, y0, x1, y1, fill=color, width=stroke.width, capstyle=tk.ROUND, joinstyle=tk.ROUND, smooth=True, splinesteps=18, tags=("stroke",))
 
     def _draw_board(self) -> None:
         if not hasattr(self, "canvas"):
             return
         self.canvas.delete("all")
         self.camera_canvas_item = None
+        self.strokes_canvas_item = None
+        width = max(1, self.canvas.winfo_width())
+        height = max(1, self.canvas.winfo_height())
         if self.camera_canvas_photo is not None:
             self.camera_canvas_item = self.canvas.create_image(0, 0, image=self.camera_canvas_photo, anchor="nw", tags=("camera-feed",))
+        layer = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(layer)
         for stroke in self.strokes:
             if not stroke.points:
                 continue
             points = [self._denormalise(point) for point in stroke.points]
+            fill = (0, 0, 0, 0) if stroke.erase else tuple(int(stroke.color[index:index + 2], 16) for index in (1, 3, 5)) + (255,)
+            radius = stroke.width / 2
             if len(points) == 1:
-                self._draw_dot(stroke, *points[0])
+                x, y = points[0]
+                draw.ellipse((x - radius, y - radius, x + radius, y + radius), fill=fill)
             else:
-                color = BOARD_BACKGROUND if stroke.erase else stroke.color
-                self.canvas.create_line(*[coord for point in points for coord in point], fill=color, width=stroke.width, capstyle=tk.ROUND, joinstyle=tk.ROUND, smooth=True, splinesteps=18, tags=("stroke",))
+                draw.line(points, fill=fill, width=stroke.width, joint="curve")
+                for x, y in (points[0], points[-1]):
+                    draw.ellipse((x - radius, y - radius, x + radius, y + radius), fill=fill)
+        self.strokes_canvas_photo = ImageTk.PhotoImage(layer)
+        self.strokes_canvas_item = self.canvas.create_image(0, 0, image=self.strokes_canvas_photo, anchor="nw", tags=("stroke-layer",))
         self._draw_hand_cursor()
 
     def _draw_hand_cursor(self) -> None:
