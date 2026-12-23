@@ -23,7 +23,7 @@ class HandFrame:
 
 
 class HandTracker:
-    def __init__(self, camera_index: int = 0, width: int = 640, height: int = 480, preferred_hand: str = "Любая") -> None:
+    def __init__(self, camera_index: int = 0, width: int = 480, height: int = 360, preferred_hand: str = "Любая") -> None:
         self.camera_index = camera_index
         self.width = width
         self.height = height
@@ -90,10 +90,9 @@ class HandTracker:
                 return
             detector = GestureDetector()
             mp_hands = mp.solutions.hands
-            mp_draw = mp.solutions.drawing_utils
             hands = mp_hands.Hands(
                 static_image_mode=False,
-                max_num_hands=2,
+                max_num_hands=1,
                 model_complexity=0,
                 min_detection_confidence=0.62,
                 min_tracking_confidence=0.58,
@@ -122,8 +121,6 @@ class HandTracker:
                     if preferred_hand != "Любая":
                         desired = "Right" if preferred_hand == "Правая" else "Left"
                         selected = next((index for index, item in enumerate(labels) if item.classification[0].label == desired), -1)
-                    for hand_landmarks in result.multi_hand_landmarks:
-                        mp_draw.draw_landmarks(image, hand_landmarks, mp_hands.HAND_CONNECTIONS)
                     if selected >= 0:
                         landmarks = result.multi_hand_landmarks[selected]
                 if landmarks is not None:
