@@ -1,13 +1,13 @@
 import json
 from pathlib import Path
-from typing import Any, TypeVar
+from typing import Any, Dict, List, Optional, TypeVar, Union
 
+from .vpoint import VectorPoint
+from .vline import VectorLine
 from .vbezier import VectorCubicBezier
+from .vpolygon import VectorPolygon
 from .vellipse import VectorEllipse
 from .vgroup import VectorGroup
-from .vline import VectorLine
-from .vpoint import VectorPoint
-from .vpolygon import VectorPolygon
 
 T = TypeVar("T")
 
@@ -21,7 +21,7 @@ _TYPE_MAP = {
 }
 
 
-def _point_to_dict(p: VectorPoint) -> dict[str, float]:
+def _point_to_dict(p: VectorPoint) -> Dict[str, float]:
     d = {"x": float(p.x), "y": float(p.y)}
     # save extra VectorPoint attributes, if any
     for k, v in getattr(p, "__dict__", {}).items():
@@ -30,7 +30,7 @@ def _point_to_dict(p: VectorPoint) -> dict[str, float]:
     return d
 
 
-def _point_from_dict(d: dict[str, Any]) -> VectorPoint:
+def _point_from_dict(d: Dict[str, Any]) -> VectorPoint:
     """Supporting {"x":..., "y":...} or [x, y]"""
     if isinstance(d, dict):
         return VectorPoint(float(d["x"]), float(d["y"]))
@@ -39,7 +39,7 @@ def _point_from_dict(d: dict[str, Any]) -> VectorPoint:
     raise ValueError(f"Invalid point format: {d!r}")
 
 
-def _params_to_dict(obj: Any) -> dict[str, Any]:
+def _params_to_dict(obj: Any) -> Dict[str, Any]:
     """Convert params to dict"""
     if isinstance(obj, VectorLine):
         return {"type": "VectorLine", "points": [_point_to_dict(p) for p in obj.points]}
@@ -52,10 +52,7 @@ def _params_to_dict(obj: Any) -> dict[str, Any]:
             "p3": _point_to_dict(obj.p3),
         }
     if isinstance(obj, VectorPolygon):
-        return {
-            "type": "VectorPolygon",
-            "points": [_point_to_dict(p) for p in obj.points],
-        }
+        return {"type": "VectorPolygon", "points": [_point_to_dict(p) for p in obj.points]}
     if isinstance(obj, VectorEllipse):
         return {
             "type": "VectorEllipse",
@@ -72,7 +69,7 @@ def _params_to_dict(obj: Any) -> dict[str, Any]:
     raise TypeError(f"Unsupported vector type: {type(obj)}")
 
 
-def _params_from_dict(d: dict[str, Any]) -> Any:
+def _params_from_dict(d: Dict[str, Any]) -> Any:
     """Convert dict to params"""
     if d is None:
         raise ValueError("Null node in JSON")
@@ -117,7 +114,7 @@ def _params_from_dict(d: dict[str, Any]) -> Any:
     raise ValueError(f"Unknown vector type in JSON: {t}")
 
 
-def save(obj: Any, path: str | Path, styles_path: str | Path | None = None) -> None:
+def save(obj: Any, path: Union[str, Path], styles_path: Optional[Union[str, Path]] = None) -> None:
     data = {"params": _params_to_dict(obj)}
     p = Path(path)
     p.parent.mkdir(parents=True, exist_ok=True)
@@ -125,8 +122,8 @@ def save(obj: Any, path: str | Path, styles_path: str | Path | None = None) -> N
         json.dump(data, f, ensure_ascii=False, indent=2)
 
     if styles_path is not None:
-        # Collect styles based on children indexes
-        def collect_styles(o: Any) -> list[Any]:
+        # Collect styles based on children indexes 
+        def collect_styles(o: Any) -> List[Any]:
             if isinstance(o, VectorGroup):
                 items = []
                 for c in o.children:
@@ -144,7 +141,7 @@ def save(obj: Any, path: str | Path, styles_path: str | Path | None = None) -> N
             json.dump(styles, f, ensure_ascii=False, indent=2)
 
 
-def load(path: str | Path, styles_path: str | Path | None = None) -> Any:
+def load(path: Union[str, Path], styles_path: Optional[Union[str, Path]] = None) -> Any:
     p = Path(path)
     with p.open("r", encoding="utf-8") as f:
         raw = json.load(f)
@@ -175,14 +172,14 @@ def load(path: str | Path, styles_path: str | Path | None = None) -> Any:
             else:
                 st = next(it, None)
                 if st is not None:
-                    o.style = st
+                    setattr(o, "style", st)
 
         _apply_styles_ordered(obj, iter(styles))
 
     return obj
 
 
-def find_by_type(objs: list[Any], type_name: str) -> list[Any]:
+def find_by_type(objs: List[Any], type_name: str) -> List[Any]:
     # Accept "line"/"cubic"/... and "VectorLine"/"VectorCubicBezier"/...
     mapping = {
         "line": VectorLine,
@@ -202,9 +199,9 @@ def find_by_type(objs: list[Any], type_name: str) -> list[Any]:
     return [o for o in objs if isinstance(o, cls)]
 
 
-def to_dict(obj: Any) -> dict[str, Any]:
+def to_dict(obj: Any) -> Dict[str, Any]:
     return {"params": _params_to_dict(obj)}
 
 
-def from_dict(d: dict[str, Any]) -> Any:
+def from_dict(d: Dict[str, Any]) -> Any:
     return _params_from_dict(d.get("params", d))

@@ -1,6 +1,10 @@
+from __future__ import annotations
+
 import math
 from dataclasses import dataclass, field
+from typing import Optional, Sequence, Tuple
 
+import cv2
 import numpy as np
 
 from .vbezier import VectorCubicBezier
@@ -9,20 +13,51 @@ from .vline import VectorLine
 from .vpolygon import VectorPolygon
 from .vshape import VectorShape
 
+Point = Tuple[float, float]
+Path = Sequence[Point]
+
 
 @dataclass
 class VectorGroup(VectorShape):
-    children: list[VectorShape] = field(default_factory=list)
+    children: list = field(default_factory=list)
+
+    paths: Tuple[Path, ...] = field(default_factory=tuple)
+    closed: Tuple[bool, ...] = field(default_factory=tuple)
+    thickness: Tuple[int, ...] = field(default_factory=tuple)
+
+    stroke_color: Tuple[int, int, int] = (0, 0, 0)
+    fill_color: Optional[Tuple[int, int, int]] = None
+    line_aa: bool = True
 
     def _compute_points(self) -> np.ndarray:
-        raise NotImplementedError("VectorGroup does not implement _compute_points. ")
+        raise NotImplementedError(
+            "VectorGroup is a container; render children directly"
+        )
+
+    def add_path(self, path: Sequence[Point], *, closed: bool = False, thickness: int = 12) -> None:
+        self.paths = tuple(self.paths) + (tuple((float(x), float(y)) for x, y in path),)
+        self.closed = tuple(self.closed) + (bool(closed),)
+        self.thickness = tuple(self.thickness) + (int(thickness),)
+
+    def rasterize(self, width: int, height: int) -> np.ndarray:
+        image = np.zeros((height, width), dtype=np.uint8)
+        for path, is_closed, th in zip(self.paths, self.closed, self.thickness):
+            if not path:
+                continue
+            coords = np.array(
+                [[round(x * (width - 1)), round(y * (height - 1))] for x, y in path],
+                dtype=np.int32,
+            )
+            if len(coords) == 1:
+                cv2.circle(image, tuple(coords[0]), max(1, th // 2), 255, -1)
+            else:
+                cv2.polylines(
+                    image, [coords], bool(is_closed), 255, int(th),
+                    cv2.LINE_AA if self.line_aa else 8,
+                )
+        return image
 
     def draw(self, canvas, group_styles=None):
-        """Rendering in CTkCanvas.
-
-        Recursively traverses the children. The style is taken from `child.style`;
-        `group_styles` (optional) overrides the style based on the child's index.
-        """
         for i, child in enumerate(self.children):
             if isinstance(child, VectorGroup):
                 child.draw(canvas)
@@ -37,15 +72,8 @@ class VectorGroup(VectorShape):
 
     @staticmethod
     def _draw_child(canvas, child, style):
-        """Draw a single leaf object with a specified style.
-
-        Supported style keys:
-          - outline: outline color
-          - fill:    fill color (for polygon/ellipse); ignored for line/bezier
-          - width:   thickness of the outline
-        """
         stroke = style.get("outline", "#000000")
-        fill = style.get("fill", "#000000")
+        fill = style.get("fill", None)
         width = style.get("width", 4)
 
         if type(child) is VectorLine:
@@ -76,13 +104,13 @@ class VectorGroup(VectorShape):
                 canvas.create_polygon(
                     *flat,
                     outline=stroke if stroke else "",
-                    fill=fill,
+                    fill=fill if fill else "",
                     width=width,
                 )
 
         elif type(child) is VectorEllipse:
             N = 64
-            angle = math.radians(float(child.rotation))
+            angle = float(child.rotation)          # радианы, как в vellipse.py
             cos_r, sin_r = math.cos(angle), math.sin(angle)
             cx, cy = float(child.center.x), float(child.center.y)
             rx, ry = float(child.rx), float(child.ry)
@@ -96,6 +124,6 @@ class VectorGroup(VectorShape):
             canvas.create_polygon(
                 *flat,
                 outline=stroke if stroke else "",
-                fill=fill,
+                fill=fill if fill else "",
                 width=width,
             )

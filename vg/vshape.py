@@ -1,9 +1,7 @@
 from __future__ import annotations
-
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from functools import cached_property
-
 import numpy as np
 
 
@@ -16,6 +14,7 @@ class VectorShape(ABC):
     @abstractmethod
     def _compute_points(self) -> np.ndarray:
         """Internal coords computing metod"""
+        pass
 
     @cached_property
     def render_coords(self) -> tuple[float, ...]:

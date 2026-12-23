@@ -1,22 +1,19 @@
-from .storage import from_dict, load, save, to_dict
-from .vbezier import VectorCubicBezier
-from .vellipse import VectorEllipse
-from .vgroup import VectorGroup
-from .vline import VectorLine
 from .vpoint import VectorPoint
-from .vpolygon import VectorPolygon
 from .vshape import VectorShape
+from .vline import VectorLine
+from .vpolygon import VectorPolygon
+from .vbezier import VectorCubicBezier
+from .vgroup import VectorGroup
+from .vellipse import VectorEllipse
+
+from .vmask import VectorMask
+from .template import MaskTemplate
+from .storage import save, load, to_dict, from_dict
 
 __all__ = [
-    "VectorCubicBezier",
-    "VectorEllipse",
-    "VectorGroup",
-    "VectorLine",
-    "VectorPoint",
-    "VectorPolygon",
-    "VectorShape",
-    "from_dict",
-    "load",
-    "save",
-    "to_dict",
+    "VectorPoint", "VectorShape",
+    "VectorLine", "VectorPolygon",
+    "VectorCubicBezier", "VectorGroup", "VectorEllipse",
+    "VectorMask", "MaskTemplate",
+    "save", "load", "to_dict", "from_dict",
 ]

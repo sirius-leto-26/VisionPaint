@@ -1,13 +1,13 @@
 from __future__ import annotations
-
-import math
 from dataclasses import dataclass, field
+import math
+from typing import List, Tuple
 
 import numpy as np
 
-from .vbezier import VectorCubicBezier
 from .vpoint import VectorPoint
 from .vshape import VectorShape
+from .vbezier import VectorCubicBezier
 
 
 @dataclass
@@ -16,46 +16,25 @@ class VectorEllipse(VectorShape):
     An ellipse constructed from 4 cubic Bézier curves.
     center — center, rx/ry — semi-axes, rotation — rotation in radians.
     """
-
     center: VectorPoint = field(default_factory=lambda: VectorPoint(0.0, 0.0))
     rx: float = 1.0
     ry: float = 1.0
     rotation: float = 0.0
     segments: int = 30
 
-    _beziers: tuple[VectorCubicBezier, ...] = field(default=(), init=False, repr=False)
+    _beziers: Tuple[VectorCubicBezier, ...] = field(default=(), init=False, repr=False)
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "_beziers", self._build_beziers())
+        object.__setattr__(self, '_beziers', self._build_beziers())
 
-    def _build_beziers(self) -> tuple[VectorCubicBezier, ...]:
+    def _build_beziers(self) -> Tuple[VectorCubicBezier, ...]:
         k = 4.0 * (math.sqrt(2.0) - 1.0) / 3.0
 
         base = (
-            (
-                VectorPoint(1.0, 0.0),
-                VectorPoint(1.0, k),
-                VectorPoint(k, 1.0),
-                VectorPoint(0.0, 1.0),
-            ),  # 0° -> 90°
-            (
-                VectorPoint(0.0, 1.0),
-                VectorPoint(-k, 1.0),
-                VectorPoint(-1.0, k),
-                VectorPoint(-1.0, 0.0),
-            ),  # 90° -> 180°
-            (
-                VectorPoint(-1.0, 0.0),
-                VectorPoint(-1.0, -k),
-                VectorPoint(-k, -1.0),
-                VectorPoint(0.0, -1.0),
-            ),  # 180° -> 270°
-            (
-                VectorPoint(0.0, -1.0),
-                VectorPoint(k, -1.0),
-                VectorPoint(1.0, -k),
-                VectorPoint(1.0, 0.0),
-            ),  # 270° -> 360°
+            (VectorPoint(1.0, 0.0), VectorPoint(1.0, k), VectorPoint(k, 1.0), VectorPoint(0.0, 1.0)),     # 0° -> 90°
+            (VectorPoint(0.0, 1.0), VectorPoint(-k, 1.0), VectorPoint(-1.0, k), VectorPoint(-1.0, 0.0)),   # 90° -> 180°
+            (VectorPoint(-1.0, 0.0), VectorPoint(-1.0, -k), VectorPoint(-k, -1.0), VectorPoint(0.0, -1.0)), # 180° -> 270°
+            (VectorPoint(0.0, -1.0), VectorPoint(k, -1.0), VectorPoint(1.0, -k), VectorPoint(1.0, 0.0)),   # 270° -> 360°
         )
 
         cos_r = math.cos(self.rotation)
@@ -87,8 +66,8 @@ class VectorEllipse(VectorShape):
         return np.vstack(parts)
 
     @property
-    def beziers(self) -> list[VectorCubicBezier]:
+    def beziers(self) -> List[VectorCubicBezier]:
         return list(self._beziers)
 
-    def to_cubic_beziers(self) -> list[VectorCubicBezier]:
+    def to_cubic_beziers(self) -> List[VectorCubicBezier]:
         return self.beziers
