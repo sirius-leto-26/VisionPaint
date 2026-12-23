@@ -72,7 +72,7 @@ class VisionPaintWindow(ctk.CTk):
         if self.current_color == "#20242E":
             self.current_color = PALETTE[-1]
         self.current_width = int(self.settings.get("width", 10))
-        self.current_eraser_width = int(self.settings.get("eraser_width", 28))
+        self.current_eraser_width = max(50, min(200, int(self.settings.get("eraser_width", 80))))
         self.camera: HandTracker | None = None
         self.active_camera_identity: str | None = None
         self.camera_canvas_photo: ImageTk.PhotoImage | None = None
@@ -200,7 +200,7 @@ class VisionPaintWindow(ctk.CTk):
         self.width_label.pack(anchor="e", padx=18, pady=(0, 9))
         ctk.CTkLabel(self.left, text="РАЗМЕР ЛАСТИКА", font=ctk.CTkFont(size=10, weight="bold"), text_color=SUBTLE_TEXT).pack(anchor="w", padx=20, pady=(1, 4))
         self.eraser_var = ctk.DoubleVar(value=self.current_eraser_width)
-        self.eraser_slider = ctk.CTkSlider(self.left, from_=8, to=64, number_of_steps=14, variable=self.eraser_var, command=self._set_eraser_width)
+        self.eraser_slider = ctk.CTkSlider(self.left, from_=50, to=200, number_of_steps=30, variable=self.eraser_var, command=self._set_eraser_width)
         self.eraser_slider.pack(fill="x", padx=19, pady=(4, 2))
         self.eraser_label = ctk.CTkLabel(self.left, text=f"{self.current_eraser_width} px", text_color=SECONDARY_TEXT, font=ctk.CTkFont(size=12))
         self.eraser_label.pack(anchor="e", padx=18, pady=(0, 9))
@@ -440,7 +440,8 @@ class VisionPaintWindow(ctk.CTk):
         self._save_settings()
 
     def _set_eraser_width(self, value: float) -> None:
-        self.current_eraser_width = int(value)
+        self.current_eraser_width = max(50, min(200, int(round(value))))
+        self.eraser_var.set(self.current_eraser_width)
         self.eraser_label.configure(text=f"{self.current_eraser_width} px")
         self._save_settings()
 
