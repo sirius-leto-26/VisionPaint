@@ -1,0 +1,27 @@
+{
+  "identifier": "triangle",
+  "name": "Треугольник",
+  "difficulty": 1,
+  "params": {
+    "type": "VectorGroup",
+    "children": [
+      {
+        "type": "VectorPolygon",
+        "points": [
+          {
+            "x": 0.5,
+            "y": 0.22
+          },
+          {
+            "x": 0.759808,
+            "y": 0.655
+          },
+          {
+            "x": 0.240192,
+            "y": 0.655
+          }
+        ]
+      }
+    ]
+  }
+}
