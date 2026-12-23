@@ -17,7 +17,7 @@ def polygon(cx: float, cy: float, rx: float, ry: float, count: int, rotation: fl
     )
 
 
-def ellipse(cx: float, cy: float, rx: float, ry: float, count: int = 36) -> tuple[tuple[float, float], ...]:
+def ellipse(cx: float, cy: float, rx: float, ry: float, count: int = 64) -> tuple[tuple[float, float], ...]:
     return polygon(cx, cy, rx, ry, count, 0)
 
 
