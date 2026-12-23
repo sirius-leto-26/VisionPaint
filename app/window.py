@@ -593,8 +593,7 @@ class VisionPaintWindow(ctk.CTk):
         stroke.points.append(point)
         if self.strokes_layer is None:
             self._draw_board()
-            if self.strokes_layer is None:
-                return
+            return
         x, y = self._denormalise(point)
         radius = stroke.width / 2
         fill = (0, 0, 0, 0) if stroke.erase else tuple(int(stroke.color[index:index + 2], 16) for index in (1, 3, 5)) + (255,)
