@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import math
-from collections import Counter, deque
 from enum import StrEnum
 from typing import Sequence
 
@@ -15,7 +14,6 @@ class Gesture(StrEnum):
 
 class GestureDetector:
     def __init__(self) -> None:
-        self.history: deque[Gesture] = deque(maxlen=3)
         self.last_gesture = Gesture.NONE
 
     @staticmethod
@@ -51,15 +49,8 @@ class GestureDetector:
             detected = Gesture.ERASE
         else:
             detected = Gesture.NONE
-        self.history.append(detected)
-        counts = Counter(self.history)
-        candidate, count = counts.most_common(1)[0]
-        if candidate == detected and count >= 2:
-            self.last_gesture = detected
-        elif len(self.history) == 1:
-            self.last_gesture = detected
-        return self.last_gesture
+        self.last_gesture = detected
+        return detected
 
     def reset(self) -> None:
-        self.history.clear()
         self.last_gesture = Gesture.NONE
