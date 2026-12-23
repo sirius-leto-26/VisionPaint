@@ -1,0 +1,1500 @@
+[
+  {
+    "date": "2026-12-13T20:02:26+03:00",
+    "template": "circle",
+    "score": 10.2,
+    "iou": 0.0,
+    "dice": 0.0
+  },
+  {
+    "date": "2026-12-15T21:49:20+03:00",
+    "template": "circle",
+    "score": 14.0,
+    "iou": 1.9,
+    "dice": 3.7
+  },
+  {
+    "date": "2026-12-15T21:49:47+03:00",
+    "template": "circle",
+    "score": 17.7,
+    "iou": 2.2,
+    "dice": 4.3
+  },
+  {
+    "date": "2026-12-15T21:50:17+03:00",
+    "template": "circle",
+    "score": 17.5,
+    "iou": 2.2,
+    "dice": 4.3
+  },
+  {
+    "date": "2026-12-15T21:50:18+03:00",
+    "template": "circle",
+    "score": 17.5,
+    "iou": 2.2,
+    "dice": 4.3
+  },
+  {
+    "date": "2026-12-15T21:51:04+03:00",
+    "template": "circle",
+    "score": 16.7,
+    "iou": 4.2,
+    "dice": 8.1
+  },
+  {
+    "date": "2026-12-15T21:51:05+03:00",
+    "template": "circle",
+    "score": 16.7,
+    "iou": 4.2,
+    "dice": 8.1
+  },
+  {
+    "date": "2026-12-15T21:51:05+03:00",
+    "template": "circle",
+    "score": 16.7,
+    "iou": 4.2,
+    "dice": 8.1
+  },
+  {
+    "date": "2026-12-15T21:51:05+03:00",
+    "template": "circle",
+    "score": 16.7,
+    "iou": 4.2,
+    "dice": 8.1
+  },
+  {
+    "date": "2026-12-15T21:51:06+03:00",
+    "template": "circle",
+    "score": 16.7,
+    "iou": 4.2,
+    "dice": 8.1
+  },
+  {
+    "date": "2026-12-15T21:51:06+03:00",
+    "template": "circle",
+    "score": 16.7,
+    "iou": 4.2,
+    "dice": 8.1
+  },
+  {
+    "date": "2026-12-15T21:51:06+03:00",
+    "template": "circle",
+    "score": 16.7,
+    "iou": 4.2,
+    "dice": 8.1
+  },
+  {
+    "date": "2026-12-15T21:51:06+03:00",
+    "template": "circle",
+    "score": 16.7,
+    "iou": 4.2,
+    "dice": 8.1
+  },
+  {
+    "date": "2026-12-15T21:51:06+03:00",
+    "template": "circle",
+    "score": 16.7,
+    "iou": 4.2,
+    "dice": 8.1
+  },
+  {
+    "date": "2026-12-15T21:51:07+03:00",
+    "template": "circle",
+    "score": 16.7,
+    "iou": 4.2,
+    "dice": 8.1
+  },
+  {
+    "date": "2026-12-15T21:51:10+03:00",
+    "template": "circle",
+    "score": 16.7,
+    "iou": 4.2,
+    "dice": 8.1
+  },
+  {
+    "date": "2026-12-15T21:51:13+03:00",
+    "template": "circle",
+    "score": 16.5,
+    "iou": 4.2,
+    "dice": 8.0
+  },
+  {
+    "date": "2026-12-15T21:51:13+03:00",
+    "template": "circle",
+    "score": 16.5,
+    "iou": 4.2,
+    "dice": 8.0
+  },
+  {
+    "date": "2026-12-15T21:51:16+03:00",
+    "template": "circle",
+    "score": 20.1,
+    "iou": 4.6,
+    "dice": 8.8
+  },
+  {
+    "date": "2026-12-15T21:51:20+03:00",
+    "template": "circle",
+    "score": 26.4,
+    "iou": 5.8,
+    "dice": 10.9
+  },
+  {
+    "date": "2026-12-15T21:51:24+03:00",
+    "template": "circle",
+    "score": 35.8,
+    "iou": 7.0,
+    "dice": 13.1
+  },
+  {
+    "date": "2026-12-15T21:51:27+03:00",
+    "template": "circle",
+    "score": 37.6,
+    "iou": 7.5,
+    "dice": 13.9
+  },
+  {
+    "date": "2026-12-15T21:51:30+03:00",
+    "template": "circle",
+    "score": 43.5,
+    "iou": 8.7,
+    "dice": 16.0
+  },
+  {
+    "date": "2026-12-15T21:51:32+03:00",
+    "template": "circle",
+    "score": 49.1,
+    "iou": 9.1,
+    "dice": 16.8
+  },
+  {
+    "date": "2026-12-15T21:51:41+03:00",
+    "template": "circle",
+    "score": 48.7,
+    "iou": 9.0,
+    "dice": 16.6
+  },
+  {
+    "date": "2026-12-15T21:51:47+03:00",
+    "template": "circle",
+    "score": 52.5,
+    "iou": 9.1,
+    "dice": 16.6
+  },
+  {
+    "date": "2026-12-15T21:51:50+03:00",
+    "template": "circle",
+    "score": 48.0,
+    "iou": 7.8,
+    "dice": 14.5
+  },
+  {
+    "date": "2026-12-15T21:52:07+03:00",
+    "template": "circle",
+    "score": 47.8,
+    "iou": 9.4,
+    "dice": 17.2
+  },
+  {
+    "date": "2026-12-15T21:53:46+03:00",
+    "template": "circle",
+    "score": 40.3,
+    "iou": 7.2,
+    "dice": 13.4
+  },
+  {
+    "date": "2026-12-15T21:53:55+03:00",
+    "template": "circle",
+    "score": 46.6,
+    "iou": 8.2,
+    "dice": 15.1
+  },
+  {
+    "date": "2026-12-15T21:53:58+03:00",
+    "template": "circle",
+    "score": 55.2,
+    "iou": 10.0,
+    "dice": 18.2
+  },
+  {
+    "date": "2026-12-15T21:53:59+03:00",
+    "template": "circle",
+    "score": 55.2,
+    "iou": 10.0,
+    "dice": 18.2
+  },
+  {
+    "date": "2026-12-15T21:54:04+03:00",
+    "template": "circle",
+    "score": 55.1,
+    "iou": 11.0,
+    "dice": 19.9
+  },
+  {
+    "date": "2026-12-15T21:54:08+03:00",
+    "template": "circle",
+    "score": 52.4,
+    "iou": 10.0,
+    "dice": 18.1
+  },
+  {
+    "date": "2026-12-15T21:54:13+03:00",
+    "template": "circle",
+    "score": 50.9,
+    "iou": 9.3,
+    "dice": 17.0
+  },
+  {
+    "date": "2026-12-15T21:54:13+03:00",
+    "template": "circle",
+    "score": 50.9,
+    "iou": 9.3,
+    "dice": 17.0
+  },
+  {
+    "date": "2026-12-15T21:54:13+03:00",
+    "template": "circle",
+    "score": 50.9,
+    "iou": 9.3,
+    "dice": 17.0
+  },
+  {
+    "date": "2026-12-15T21:54:37+03:00",
+    "template": "circle",
+    "score": 55.5,
+    "iou": 10.8,
+    "dice": 19.4
+  },
+  {
+    "date": "2026-12-15T21:55:00+03:00",
+    "template": "square",
+    "score": 46.4,
+    "iou": 11.0,
+    "dice": 19.9
+  },
+  {
+    "date": "2026-12-15T21:55:01+03:00",
+    "template": "square",
+    "score": 46.4,
+    "iou": 11.0,
+    "dice": 19.9
+  },
+  {
+    "date": "2026-12-15T21:55:09+03:00",
+    "template": "square",
+    "score": 54.2,
+    "iou": 10.5,
+    "dice": 18.9
+  },
+  {
+    "date": "2026-12-15T21:55:11+03:00",
+    "template": "square",
+    "score": 53.7,
+    "iou": 10.2,
+    "dice": 18.6
+  },
+  {
+    "date": "2026-12-15T21:55:12+03:00",
+    "template": "square",
+    "score": 53.7,
+    "iou": 10.2,
+    "dice": 18.6
+  },
+  {
+    "date": "2026-12-15T21:55:14+03:00",
+    "template": "square",
+    "score": 52.2,
+    "iou": 9.6,
+    "dice": 17.5
+  },
+  {
+    "date": "2026-12-15T21:55:18+03:00",
+    "template": "square",
+    "score": 52.7,
+    "iou": 10.1,
+    "dice": 18.4
+  },
+  {
+    "date": "2026-12-15T21:55:18+03:00",
+    "template": "square",
+    "score": 52.7,
+    "iou": 10.1,
+    "dice": 18.4
+  },
+  {
+    "date": "2026-12-15T21:55:20+03:00",
+    "template": "square",
+    "score": 51.9,
+    "iou": 9.9,
+    "dice": 18.0
+  },
+  {
+    "date": "2026-12-15T21:55:38+03:00",
+    "template": "square",
+    "score": 46.1,
+    "iou": 7.4,
+    "dice": 13.8
+  },
+  {
+    "date": "2026-12-15T21:55:39+03:00",
+    "template": "square",
+    "score": 46.1,
+    "iou": 7.4,
+    "dice": 13.8
+  },
+  {
+    "date": "2026-12-15T21:55:51+03:00",
+    "template": "square",
+    "score": 45.8,
+    "iou": 7.3,
+    "dice": 13.6
+  },
+  {
+    "date": "2026-12-15T21:55:52+03:00",
+    "template": "square",
+    "score": 45.8,
+    "iou": 7.3,
+    "dice": 13.6
+  },
+  {
+    "date": "2026-12-15T21:55:54+03:00",
+    "template": "square",
+    "score": 45.2,
+    "iou": 7.0,
+    "dice": 13.1
+  },
+  {
+    "date": "2026-12-15T21:56:00+03:00",
+    "template": "square",
+    "score": 44.6,
+    "iou": 6.8,
+    "dice": 12.7
+  },
+  {
+    "date": "2026-12-15T21:56:01+03:00",
+    "template": "square",
+    "score": 44.6,
+    "iou": 6.8,
+    "dice": 12.7
+  },
+  {
+    "date": "2026-12-15T21:56:01+03:00",
+    "template": "square",
+    "score": 44.6,
+    "iou": 6.8,
+    "dice": 12.7
+  },
+  {
+    "date": "2026-12-15T21:56:06+03:00",
+    "template": "triangle",
+    "score": 44.3,
+    "iou": 6.7,
+    "dice": 12.5
+  },
+  {
+    "date": "2026-12-15T22:04:26+03:00",
+    "template": "circle",
+    "score": 31.0,
+    "iou": 5.6,
+    "dice": 10.5
+  },
+  {
+    "date": "2026-12-15T22:04:36+03:00",
+    "template": "circle",
+    "score": 31.9,
+    "iou": 6.2,
+    "dice": 11.7
+  },
+  {
+    "date": "2026-12-15T22:04:44+03:00",
+    "template": "circle",
+    "score": 33.7,
+    "iou": 6.6,
+    "dice": 12.5
+  },
+  {
+    "date": "2026-12-15T22:04:55+03:00",
+    "template": "circle",
+    "score": 33.3,
+    "iou": 7.5,
+    "dice": 13.9
+  },
+  {
+    "date": "2026-12-15T22:04:56+03:00",
+    "template": "circle",
+    "score": 33.3,
+    "iou": 7.5,
+    "dice": 13.9
+  },
+  {
+    "date": "2026-12-15T22:04:56+03:00",
+    "template": "circle",
+    "score": 33.3,
+    "iou": 7.5,
+    "dice": 13.9
+  },
+  {
+    "date": "2026-12-15T22:05:02+03:00",
+    "template": "circle",
+    "score": 39.2,
+    "iou": 9.1,
+    "dice": 16.7
+  },
+  {
+    "date": "2026-12-15T22:05:05+03:00",
+    "template": "circle",
+    "score": 41.5,
+    "iou": 8.3,
+    "dice": 15.3
+  },
+  {
+    "date": "2026-12-15T22:05:08+03:00",
+    "template": "circle",
+    "score": 51.8,
+    "iou": 9.0,
+    "dice": 16.5
+  },
+  {
+    "date": "2026-12-15T22:05:10+03:00",
+    "template": "circle",
+    "score": 48.1,
+    "iou": 7.6,
+    "dice": 14.1
+  },
+  {
+    "date": "2026-12-15T22:05:15+03:00",
+    "template": "circle",
+    "score": 52.1,
+    "iou": 9.6,
+    "dice": 17.5
+  },
+  {
+    "date": "2026-12-15T22:05:15+03:00",
+    "template": "circle",
+    "score": 52.1,
+    "iou": 9.6,
+    "dice": 17.5
+  },
+  {
+    "date": "2026-12-15T22:05:20+03:00",
+    "template": "circle",
+    "score": 52.2,
+    "iou": 9.8,
+    "dice": 17.9
+  },
+  {
+    "date": "2026-12-15T22:05:25+03:00",
+    "template": "circle",
+    "score": 51.5,
+    "iou": 9.6,
+    "dice": 17.5
+  },
+  {
+    "date": "2026-12-15T22:05:28+03:00",
+    "template": "circle",
+    "score": 51.5,
+    "iou": 9.6,
+    "dice": 17.5
+  },
+  {
+    "date": "2026-12-15T22:05:35+03:00",
+    "template": "circle",
+    "score": 49.2,
+    "iou": 8.5,
+    "dice": 15.7
+  },
+  {
+    "date": "2026-12-15T22:05:39+03:00",
+    "template": "square",
+    "score": 46.4,
+    "iou": 7.6,
+    "dice": 14.0
+  },
+  {
+    "date": "2026-12-15T22:05:39+03:00",
+    "template": "square",
+    "score": 46.4,
+    "iou": 7.6,
+    "dice": 14.0
+  },
+  {
+    "date": "2026-12-15T22:05:40+03:00",
+    "template": "square",
+    "score": 46.4,
+    "iou": 7.6,
+    "dice": 14.0
+  },
+  {
+    "date": "2026-12-15T22:05:41+03:00",
+    "template": "triangle",
+    "score": 46.3,
+    "iou": 7.4,
+    "dice": 13.8
+  },
+  {
+    "date": "2026-12-15T22:05:41+03:00",
+    "template": "star",
+    "score": 51.9,
+    "iou": 10.2,
+    "dice": 18.4
+  },
+  {
+    "date": "2026-12-15T22:05:42+03:00",
+    "template": "heart",
+    "score": 51.6,
+    "iou": 9.4,
+    "dice": 17.2
+  },
+  {
+    "date": "2026-12-15T22:05:43+03:00",
+    "template": "diamond",
+    "score": 48.2,
+    "iou": 7.8,
+    "dice": 14.5
+  },
+  {
+    "date": "2026-12-15T22:05:44+03:00",
+    "template": "cross",
+    "score": 55.9,
+    "iou": 11.1,
+    "dice": 20.0
+  },
+  {
+    "date": "2026-12-15T22:06:02+03:00",
+    "template": "cross",
+    "score": 51.8,
+    "iou": 13.9,
+    "dice": 24.5
+  },
+  {
+    "date": "2026-12-15T22:06:10+03:00",
+    "template": "cross",
+    "score": 50.7,
+    "iou": 14.6,
+    "dice": 25.5
+  },
+  {
+    "date": "2026-12-15T22:06:13+03:00",
+    "template": "cross",
+    "score": 50.5,
+    "iou": 13.5,
+    "dice": 23.8
+  },
+  {
+    "date": "2026-12-15T22:06:14+03:00",
+    "template": "cross",
+    "score": 50.5,
+    "iou": 13.5,
+    "dice": 23.8
+  },
+  {
+    "date": "2026-12-15T22:06:19+03:00",
+    "template": "cross",
+    "score": 49.9,
+    "iou": 13.3,
+    "dice": 23.5
+  },
+  {
+    "date": "2026-12-15T22:06:19+03:00",
+    "template": "cross",
+    "score": 49.9,
+    "iou": 13.3,
+    "dice": 23.5
+  },
+  {
+    "date": "2026-12-15T22:06:24+03:00",
+    "template": "cross",
+    "score": 51.4,
+    "iou": 13.6,
+    "dice": 24.0
+  },
+  {
+    "date": "2026-12-15T22:06:24+03:00",
+    "template": "cross",
+    "score": 51.4,
+    "iou": 13.6,
+    "dice": 24.0
+  },
+  {
+    "date": "2026-12-15T22:06:25+03:00",
+    "template": "cross",
+    "score": 51.4,
+    "iou": 13.6,
+    "dice": 24.0
+  },
+  {
+    "date": "2026-12-19T10:44:12+03:00",
+    "template": "circle",
+    "score": 59.7,
+    "iou": 11.4,
+    "dice": 20.4
+  },
+  {
+    "date": "2026-12-19T10:44:18+03:00",
+    "template": "square",
+    "score": 58.7,
+    "iou": 10.4,
+    "dice": 18.9
+  },
+  {
+    "date": "2026-12-19T10:44:23+03:00",
+    "template": "triangle",
+    "score": 57.1,
+    "iou": 11.3,
+    "dice": 20.3
+  },
+  {
+    "date": "2026-12-19T10:44:25+03:00",
+    "template": "star",
+    "score": 64.9,
+    "iou": 15.4,
+    "dice": 26.6
+  },
+  {
+    "date": "2026-12-19T10:44:28+03:00",
+    "template": "heart",
+    "score": 49.6,
+    "iou": 8.9,
+    "dice": 16.3
+  },
+  {
+    "date": "2026-12-19T10:44:30+03:00",
+    "template": "diamond",
+    "score": 54.7,
+    "iou": 10.0,
+    "dice": 18.1
+  },
+  {
+    "date": "2026-12-19T10:44:32+03:00",
+    "template": "cross",
+    "score": 65.2,
+    "iou": 13.0,
+    "dice": 23.0
+  },
+  {
+    "date": "2026-12-19T10:44:34+03:00",
+    "template": "house",
+    "score": 66.4,
+    "iou": 15.1,
+    "dice": 26.3
+  },
+  {
+    "date": "2026-12-19T10:44:35+03:00",
+    "template": "arrow",
+    "score": 53.1,
+    "iou": 10.1,
+    "dice": 18.4
+  },
+  {
+    "date": "2026-12-19T10:44:36+03:00",
+    "template": "spiral",
+    "score": 63.9,
+    "iou": 16.5,
+    "dice": 28.4
+  },
+  {
+    "date": "2026-12-19T10:49:03+03:00",
+    "template": "circle",
+    "score": 51.8,
+    "iou": 7.6,
+    "dice": 14.1
+  },
+  {
+    "date": "2026-12-19T10:49:07+03:00",
+    "template": "circle",
+    "score": 50.8,
+    "iou": 7.6,
+    "dice": 14.1
+  },
+  {
+    "date": "2026-12-19T10:49:09+03:00",
+    "template": "circle",
+    "score": 50.3,
+    "iou": 7.7,
+    "dice": 14.3
+  },
+  {
+    "date": "2026-12-19T10:49:09+03:00",
+    "template": "circle",
+    "score": 50.3,
+    "iou": 7.7,
+    "dice": 14.3
+  },
+  {
+    "date": "2026-12-19T10:49:11+03:00",
+    "template": "circle",
+    "score": 50.0,
+    "iou": 7.6,
+    "dice": 14.2
+  },
+  {
+    "date": "2026-12-19T10:49:12+03:00",
+    "template": "circle",
+    "score": 50.0,
+    "iou": 7.6,
+    "dice": 14.2
+  },
+  {
+    "date": "2026-12-19T10:49:12+03:00",
+    "template": "circle",
+    "score": 50.0,
+    "iou": 7.6,
+    "dice": 14.2
+  },
+  {
+    "date": "2026-12-19T10:49:15+03:00",
+    "template": "circle",
+    "score": 49.7,
+    "iou": 7.7,
+    "dice": 14.3
+  },
+  {
+    "date": "2026-12-19T10:49:17+03:00",
+    "template": "square",
+    "score": 55.5,
+    "iou": 11.3,
+    "dice": 20.4
+  },
+  {
+    "date": "2026-12-19T10:49:22+03:00",
+    "template": "triangle",
+    "score": 56.6,
+    "iou": 10.9,
+    "dice": 19.7
+  },
+  {
+    "date": "2026-12-19T10:49:26+03:00",
+    "template": "star",
+    "score": 61.3,
+    "iou": 12.6,
+    "dice": 22.4
+  },
+  {
+    "date": "2026-12-19T10:49:29+03:00",
+    "template": "heart",
+    "score": 51.7,
+    "iou": 9.7,
+    "dice": 17.8
+  },
+  {
+    "date": "2026-12-19T10:49:33+03:00",
+    "template": "diamond",
+    "score": 56.1,
+    "iou": 11.1,
+    "dice": 20.0
+  },
+  {
+    "date": "2026-12-19T10:49:36+03:00",
+    "template": "cross",
+    "score": 67.9,
+    "iou": 18.1,
+    "dice": 30.6
+  },
+  {
+    "date": "2026-12-19T10:49:46+03:00",
+    "template": "cross",
+    "score": 67.9,
+    "iou": 18.1,
+    "dice": 30.6
+  },
+  {
+    "date": "2026-12-19T10:49:48+03:00",
+    "template": "house",
+    "score": 61.6,
+    "iou": 12.1,
+    "dice": 21.6
+  },
+  {
+    "date": "2026-12-19T10:49:50+03:00",
+    "template": "arrow",
+    "score": 54.1,
+    "iou": 11.8,
+    "dice": 21.1
+  },
+  {
+    "date": "2026-12-19T10:49:52+03:00",
+    "template": "spiral",
+    "score": 64.2,
+    "iou": 15.9,
+    "dice": 27.4
+  },
+  {
+    "date": "2026-12-19T10:49:56+03:00",
+    "template": "rocket",
+    "score": 73.1,
+    "iou": 20.7,
+    "dice": 34.2
+  },
+  {
+    "date": "2026-12-19T10:49:57+03:00",
+    "template": "flower",
+    "score": 77.6,
+    "iou": 27.2,
+    "dice": 42.7
+  },
+  {
+    "date": "2026-12-19T10:49:59+03:00",
+    "template": "car",
+    "score": 56.5,
+    "iou": 11.8,
+    "dice": 21.0
+  },
+  {
+    "date": "2026-12-19T10:50:00+03:00",
+    "template": "snowman",
+    "score": 70.3,
+    "iou": 18.8,
+    "dice": 31.6
+  },
+  {
+    "date": "2026-12-19T10:50:01+03:00",
+    "template": "fish",
+    "score": 52.8,
+    "iou": 10.5,
+    "dice": 19.0
+  },
+  {
+    "date": "2026-12-19T10:50:02+03:00",
+    "template": "boat",
+    "score": 67.0,
+    "iou": 19.4,
+    "dice": 32.6
+  },
+  {
+    "date": "2026-12-19T10:50:03+03:00",
+    "template": "mushroom",
+    "score": 66.7,
+    "iou": 16.9,
+    "dice": 29.0
+  },
+  {
+    "date": "2026-12-19T10:50:03+03:00",
+    "template": "umbrella",
+    "score": 62.6,
+    "iou": 14.8,
+    "dice": 25.7
+  },
+  {
+    "date": "2026-12-19T10:50:04+03:00",
+    "template": "candle",
+    "score": 62.2,
+    "iou": 14.3,
+    "dice": 25.0
+  },
+  {
+    "date": "2026-12-19T10:50:05+03:00",
+    "template": "cat",
+    "score": 56.1,
+    "iou": 11.8,
+    "dice": 21.1
+  },
+  {
+    "date": "2026-12-19T10:50:06+03:00",
+    "template": "dog",
+    "score": 58.1,
+    "iou": 11.2,
+    "dice": 20.2
+  },
+  {
+    "date": "2026-12-19T10:50:06+03:00",
+    "template": "rabbit",
+    "score": 73.8,
+    "iou": 21.4,
+    "dice": 35.3
+  },
+  {
+    "date": "2026-12-19T10:50:07+03:00",
+    "template": "bird",
+    "score": 64.1,
+    "iou": 14.3,
+    "dice": 25.0
+  },
+  {
+    "date": "2026-12-19T10:50:07+03:00",
+    "template": "butterfly",
+    "score": 60.4,
+    "iou": 15.1,
+    "dice": 26.3
+  },
+  {
+    "date": "2026-12-19T10:50:08+03:00",
+    "template": "turtle",
+    "score": 58.2,
+    "iou": 14.8,
+    "dice": 25.8
+  },
+  {
+    "date": "2026-12-19T10:50:09+03:00",
+    "template": "elephant",
+    "score": 67.9,
+    "iou": 18.2,
+    "dice": 30.8
+  },
+  {
+    "date": "2026-12-19T10:50:09+03:00",
+    "template": "giraffe",
+    "score": 65.3,
+    "iou": 14.9,
+    "dice": 25.9
+  },
+  {
+    "date": "2026-12-19T10:50:11+03:00",
+    "template": "giraffe",
+    "score": 65.3,
+    "iou": 14.9,
+    "dice": 25.9
+  },
+  {
+    "date": "2026-12-19T10:50:12+03:00",
+    "template": "whale",
+    "score": 57.4,
+    "iou": 12.3,
+    "dice": 22.0
+  },
+  {
+    "date": "2026-12-19T10:50:13+03:00",
+    "template": "fox",
+    "score": 61.7,
+    "iou": 11.4,
+    "dice": 20.4
+  },
+  {
+    "date": "2026-12-19T10:50:14+03:00",
+    "template": "circle",
+    "score": 49.7,
+    "iou": 7.7,
+    "dice": 14.3
+  },
+  {
+    "date": "2026-12-19T10:50:15+03:00",
+    "template": "square",
+    "score": 55.5,
+    "iou": 11.3,
+    "dice": 20.4
+  },
+  {
+    "date": "2026-12-19T10:50:16+03:00",
+    "template": "triangle",
+    "score": 56.6,
+    "iou": 10.9,
+    "dice": 19.7
+  },
+  {
+    "date": "2026-12-19T10:50:16+03:00",
+    "template": "star",
+    "score": 61.3,
+    "iou": 12.6,
+    "dice": 22.4
+  },
+  {
+    "date": "2026-12-19T10:50:17+03:00",
+    "template": "heart",
+    "score": 51.7,
+    "iou": 9.7,
+    "dice": 17.8
+  },
+  {
+    "date": "2026-12-19T10:51:06+03:00",
+    "template": "heart",
+    "score": 26.8,
+    "iou": 3.8,
+    "dice": 7.3
+  },
+  {
+    "date": "2026-12-19T10:51:07+03:00",
+    "template": "heart",
+    "score": 26.8,
+    "iou": 3.8,
+    "dice": 7.3
+  },
+  {
+    "date": "2026-12-19T10:51:07+03:00",
+    "template": "heart",
+    "score": 26.8,
+    "iou": 3.8,
+    "dice": 7.3
+  },
+  {
+    "date": "2026-12-19T10:51:07+03:00",
+    "template": "heart",
+    "score": 26.8,
+    "iou": 3.8,
+    "dice": 7.3
+  },
+  {
+    "date": "2026-12-19T10:56:12+03:00",
+    "template": "circle",
+    "score": 19.8,
+    "iou": 2.4,
+    "dice": 4.7
+  },
+  {
+    "date": "2026-12-19T10:56:21+03:00",
+    "template": "circle",
+    "score": 35.2,
+    "iou": 7.4,
+    "dice": 13.8
+  },
+  {
+    "date": "2026-12-19T10:56:21+03:00",
+    "template": "circle",
+    "score": 35.2,
+    "iou": 7.4,
+    "dice": 13.8
+  },
+  {
+    "date": "2026-12-19T11:01:32+03:00",
+    "template": "circle",
+    "score": 44.9,
+    "iou": 6.8,
+    "dice": 12.8
+  },
+  {
+    "date": "2026-12-19T11:02:05+03:00",
+    "template": "circle",
+    "score": 45.2,
+    "iou": 6.9,
+    "dice": 12.9
+  },
+  {
+    "date": "2026-12-19T11:02:06+03:00",
+    "template": "circle",
+    "score": 45.2,
+    "iou": 6.9,
+    "dice": 12.9
+  },
+  {
+    "date": "2026-12-19T11:02:06+03:00",
+    "template": "circle",
+    "score": 45.2,
+    "iou": 6.9,
+    "dice": 12.9
+  },
+  {
+    "date": "2026-12-19T11:02:07+03:00",
+    "template": "circle",
+    "score": 45.2,
+    "iou": 6.9,
+    "dice": 12.9
+  },
+  {
+    "date": "2026-12-19T11:08:19+03:00",
+    "template": "circle",
+    "score": 32.4,
+    "iou": 5.4,
+    "dice": 10.3
+  },
+  {
+    "date": "2026-12-19T11:41:10+03:00",
+    "template": "circle",
+    "score": 45.8,
+    "iou": 7.0,
+    "dice": 13.1
+  },
+  {
+    "date": "2026-12-19T11:41:12+03:00",
+    "template": "square",
+    "score": 43.9,
+    "iou": 6.5,
+    "dice": 12.2
+  },
+  {
+    "date": "2026-12-19T11:41:13+03:00",
+    "template": "triangle",
+    "score": 43.6,
+    "iou": 6.3,
+    "dice": 11.9
+  },
+  {
+    "date": "2026-12-19T11:41:13+03:00",
+    "template": "star",
+    "score": 48.4,
+    "iou": 8.7,
+    "dice": 16.0
+  },
+  {
+    "date": "2026-12-19T11:41:14+03:00",
+    "template": "heart",
+    "score": 49.7,
+    "iou": 8.5,
+    "dice": 15.7
+  },
+  {
+    "date": "2026-12-19T11:41:14+03:00",
+    "template": "diamond",
+    "score": 44.9,
+    "iou": 6.6,
+    "dice": 12.4
+  },
+  {
+    "date": "2026-12-19T11:41:15+03:00",
+    "template": "cross",
+    "score": 52.1,
+    "iou": 9.8,
+    "dice": 17.9
+  },
+  {
+    "date": "2026-12-19T11:41:16+03:00",
+    "template": "house",
+    "score": 51.2,
+    "iou": 9.6,
+    "dice": 17.5
+  },
+  {
+    "date": "2026-12-19T11:41:16+03:00",
+    "template": "arrow",
+    "score": 40.7,
+    "iou": 5.5,
+    "dice": 10.5
+  },
+  {
+    "date": "2026-12-19T11:41:17+03:00",
+    "template": "spiral",
+    "score": 45.6,
+    "iou": 8.6,
+    "dice": 15.8
+  },
+  {
+    "date": "2026-12-19T11:41:47+03:00",
+    "template": "rocket",
+    "score": 50.7,
+    "iou": 10.8,
+    "dice": 19.5
+  },
+  {
+    "date": "2026-12-19T11:41:49+03:00",
+    "template": "flower",
+    "score": 57.3,
+    "iou": 15.5,
+    "dice": 26.8
+  },
+  {
+    "date": "2026-12-19T11:41:51+03:00",
+    "template": "tree",
+    "score": 49.3,
+    "iou": 8.9,
+    "dice": 16.4
+  },
+  {
+    "date": "2026-12-19T11:41:53+03:00",
+    "template": "car",
+    "score": 51.2,
+    "iou": 10.7,
+    "dice": 19.3
+  },
+  {
+    "date": "2026-12-19T11:41:55+03:00",
+    "template": "snowman",
+    "score": 50.5,
+    "iou": 10.0,
+    "dice": 18.3
+  },
+  {
+    "date": "2026-12-19T11:41:57+03:00",
+    "template": "fish",
+    "score": 47.2,
+    "iou": 7.9,
+    "dice": 14.7
+  },
+  {
+    "date": "2026-12-19T11:41:58+03:00",
+    "template": "boat",
+    "score": 53.3,
+    "iou": 12.1,
+    "dice": 21.6
+  },
+  {
+    "date": "2026-12-19T11:41:59+03:00",
+    "template": "mushroom",
+    "score": 48.9,
+    "iou": 9.4,
+    "dice": 17.1
+  },
+  {
+    "date": "2026-12-19T11:41:59+03:00",
+    "template": "umbrella",
+    "score": 48.7,
+    "iou": 8.8,
+    "dice": 16.2
+  },
+  {
+    "date": "2026-12-19T11:42:00+03:00",
+    "template": "candle",
+    "score": 42.2,
+    "iou": 6.1,
+    "dice": 11.4
+  },
+  {
+    "date": "2026-12-19T11:42:01+03:00",
+    "template": "cat",
+    "score": 51.8,
+    "iou": 9.2,
+    "dice": 16.9
+  },
+  {
+    "date": "2026-12-19T11:42:02+03:00",
+    "template": "dog",
+    "score": 49.1,
+    "iou": 8.2,
+    "dice": 15.2
+  },
+  {
+    "date": "2026-12-19T11:42:03+03:00",
+    "template": "rabbit",
+    "score": 53.0,
+    "iou": 11.5,
+    "dice": 20.6
+  },
+  {
+    "date": "2026-12-20T19:21:02+03:00",
+    "template": "circle",
+    "score": 21.9,
+    "iou": 6.2,
+    "dice": 11.6
+  },
+  {
+    "date": "2026-12-20T19:21:37+03:00",
+    "template": "circle",
+    "score": 38.4,
+    "iou": 9.2,
+    "dice": 16.9
+  },
+  {
+    "date": "2026-12-20T19:21:37+03:00",
+    "template": "circle",
+    "score": 38.4,
+    "iou": 9.2,
+    "dice": 16.9
+  },
+  {
+    "date": "2026-12-20T19:21:37+03:00",
+    "template": "circle",
+    "score": 38.4,
+    "iou": 9.2,
+    "dice": 16.9
+  },
+  {
+    "date": "2026-12-20T21:21:33+03:00",
+    "template": "circle",
+    "score": 30.3,
+    "iou": 4.4,
+    "dice": 8.5
+  },
+  {
+    "date": "2026-12-20T21:21:34+03:00",
+    "template": "circle",
+    "score": 30.3,
+    "iou": 4.4,
+    "dice": 8.5
+  },
+  {
+    "date": "2026-12-20T21:24:34+03:00",
+    "template": "circle",
+    "score": 13.9,
+    "iou": 0.0,
+    "dice": 0.0
+  },
+  {
+    "date": "2026-12-20T21:24:52+03:00",
+    "template": "circle",
+    "score": 19.6,
+    "iou": 2.2,
+    "dice": 4.2
+  },
+  {
+    "date": "2026-12-20T21:24:53+03:00",
+    "template": "circle",
+    "score": 19.6,
+    "iou": 2.2,
+    "dice": 4.2
+  },
+  {
+    "date": "2026-12-20T21:24:53+03:00",
+    "template": "circle",
+    "score": 19.6,
+    "iou": 2.2,
+    "dice": 4.2
+  },
+  {
+    "date": "2026-12-20T21:24:55+03:00",
+    "template": "circle",
+    "score": 16.5,
+    "iou": 2.0,
+    "dice": 3.9
+  },
+  {
+    "date": "2026-12-20T21:24:57+03:00",
+    "template": "circle",
+    "score": 29.7,
+    "iou": 3.3,
+    "dice": 6.4
+  },
+  {
+    "date": "2026-12-20T21:24:59+03:00",
+    "template": "circle",
+    "score": 44.8,
+    "iou": 9.8,
+    "dice": 17.8
+  },
+  {
+    "date": "2026-12-20T21:25:02+03:00",
+    "template": "circle",
+    "score": 47.3,
+    "iou": 11.0,
+    "dice": 19.8
+  },
+  {
+    "date": "2026-12-20T21:25:04+03:00",
+    "template": "circle",
+    "score": 49.0,
+    "iou": 11.1,
+    "dice": 19.9
+  },
+  {
+    "date": "2026-12-20T21:25:08+03:00",
+    "template": "circle",
+    "score": 48.6,
+    "iou": 11.1,
+    "dice": 19.9
+  },
+  {
+    "date": "2026-12-20T21:25:10+03:00",
+    "template": "circle",
+    "score": 48.4,
+    "iou": 11.0,
+    "dice": 19.8
+  },
+  {
+    "date": "2026-12-20T21:25:13+03:00",
+    "template": "circle",
+    "score": 47.5,
+    "iou": 10.7,
+    "dice": 19.3
+  },
+  {
+    "date": "2026-12-20T21:25:13+03:00",
+    "template": "circle",
+    "score": 47.5,
+    "iou": 10.7,
+    "dice": 19.3
+  },
+  {
+    "date": "2026-12-20T21:25:16+03:00",
+    "template": "circle",
+    "score": 47.8,
+    "iou": 11.0,
+    "dice": 19.9
+  },
+  {
+    "date": "2026-12-20T21:25:17+03:00",
+    "template": "circle",
+    "score": 47.8,
+    "iou": 11.0,
+    "dice": 19.9
+  },
+  {
+    "date": "2026-12-20T21:25:18+03:00",
+    "template": "square",
+    "score": 50.8,
+    "iou": 11.5,
+    "dice": 20.7
+  },
+  {
+    "date": "2026-12-20T21:25:19+03:00",
+    "template": "triangle",
+    "score": 56.3,
+    "iou": 13.7,
+    "dice": 24.0
+  },
+  {
+    "date": "2026-12-20T21:25:36+03:00",
+    "template": "house",
+    "score": 52.1,
+    "iou": 13.8,
+    "dice": 24.3
+  },
+  {
+    "date": "2026-12-20T21:41:50+03:00",
+    "template": "circle",
+    "score": 2.4,
+    "iou": 0.0,
+    "dice": 0.0
+  },
+  {
+    "date": "2026-12-20T21:42:04+03:00",
+    "template": "circle",
+    "score": 14.9,
+    "iou": 2.5,
+    "dice": 4.9
+  },
+  {
+    "date": "2026-12-20T21:42:07+03:00",
+    "template": "square",
+    "score": 25.9,
+    "iou": 4.3,
+    "dice": 8.2
+  },
+  {
+    "date": "2026-12-20T21:42:09+03:00",
+    "template": "triangle",
+    "score": 23.7,
+    "iou": 4.3,
+    "dice": 8.2
+  },
+  {
+    "date": "2026-12-20T21:42:11+03:00",
+    "template": "dog",
+    "score": 10.3,
+    "iou": 1.8,
+    "dice": 3.5
+  },
+  {
+    "date": "2026-12-20T21:42:19+03:00",
+    "template": "dog",
+    "score": 8.6,
+    "iou": 1.5,
+    "dice": 3.0
+  },
+  {
+    "date": "2026-12-20T21:49:09+03:00",
+    "template": "dog",
+    "score": 18.2,
+    "iou": 2.8,
+    "dice": 5.5
+  },
+  {
+    "date": "2026-12-20T21:53:18+03:00",
+    "template": "flower",
+    "score": 63.0,
+    "iou": 19.7,
+    "dice": 33.0
+  },
+  {
+    "date": "2026-12-20T21:53:36+03:00",
+    "template": "tree",
+    "score": 20.9,
+    "iou": 3.4,
+    "dice": 6.6
+  },
+  {
+    "date": "2026-12-20T21:53:39+03:00",
+    "template": "tree",
+    "score": 20.9,
+    "iou": 3.4,
+    "dice": 6.6
+  },
+  {
+    "date": "2026-12-20T21:53:43+03:00",
+    "template": "tree",
+    "score": 24.1,
+    "iou": 5.2,
+    "dice": 9.9
+  },
+  {
+    "date": "2026-12-20T21:54:07+03:00",
+    "template": "cat",
+    "score": 32.0,
+    "iou": 4.0,
+    "dice": 7.7
+  }
+]

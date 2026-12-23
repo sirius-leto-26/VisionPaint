@@ -1,0 +1,31 @@
+{
+  "identifier": "square",
+  "name": "Квадрат",
+  "difficulty": 1,
+  "params": {
+    "type": "VectorGroup",
+    "children": [
+      {
+        "type": "VectorPolygon",
+        "points": [
+          {
+            "x": 0.690919,
+            "y": 0.690919
+          },
+          {
+            "x": 0.309081,
+            "y": 0.690919
+          },
+          {
+            "x": 0.309081,
+            "y": 0.309081
+          },
+          {
+            "x": 0.690919,
+            "y": 0.309081
+          }
+        ]
+      }
+    ]
+  }
+}

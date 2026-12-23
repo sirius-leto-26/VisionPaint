@@ -1,0 +1,8 @@
+{
+  "camera_key": "PCIROOT(0)#PCI(0801)#PCI(0004)#USBROOT(0)#USB(3)#USBMI(0)",
+  "color": "#A77BE8",
+  "width": 4,
+  "mode": "Игровой режим",
+  "hand": "Любая",
+  "webcam_visible": true
+}

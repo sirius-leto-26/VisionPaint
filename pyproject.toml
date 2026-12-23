@@ -5,29 +5,12 @@ description = "Рисование жестами и оценка рисунко�
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "customtkinter==5.2.2",
-    "comgrab3==1.0.0; sys_platform == 'win32'",
+    "comgrab3==1.0.0",
     "mediapipe==0.10.21",
     "numpy>=1.26,<2",
     "opencv-contrib-python>=4.10,<5",
     "pillow>=10.4,<13",
 ]
 
-[dependency-groups]
-dev = [
-    "mypy>=1.14.0",
-    "pre-commit>=4.0.0",
-]
-build = [
-    "pyinstaller>=6.11.0",
-]
-
 [tool.uv]
 package = false
-
-[tool.vulture]
-paths = ["main.py", "app", "tracker", "vg"]
-min_confidence = 80
-
-[tool.mypy]
-python_version = "3.12"
-ignore_missing_imports = true

@@ -1,0 +1,181 @@
+from __future__ import annotations
+
+import queue
+import threading
+import time
+from dataclasses import dataclass
+
+import cv2
+import mediapipe as mp
+import numpy as np
+
+from tracker.gestures import Gesture, GestureDetector
+
+
+@dataclass(frozen=True, slots=True)
+class HandFrame:
+    image: np.ndarray
+    pointer: tuple[float, float] | None
+    gesture: Gesture
+    fps: float
+
+
+class HandTracker:
+    def __init__(
+        self,
+        camera_index: int = 0,
+        width: int = 640,
+        height: int = 480,
+        preferred_hand: str = "Любая",
+    ) -> None:
+        self.camera_index = camera_index
+        self.width = width
+        self.height = height
+        self.preferred_hand = preferred_hand
+        self.hand_lock = threading.Lock()
+        self.frames: queue.Queue[HandFrame] = queue.Queue(maxsize=1)
+        self.stop_event = threading.Event()
+        self.thread: threading.Thread | None = None
+        self.error: str | None = None
+
+    def start(self) -> None:
+        if self.thread and self.thread.is_alive():
+            return
+        self.stop_event.clear()
+        self.error = None
+        self.thread = threading.Thread(
+            target=self._run, name="visionpaint-camera", daemon=True
+        )
+        self.thread.start()
+
+    def stop(self) -> None:
+        self.stop_event.set()
+        if self.thread and self.thread.is_alive():
+            self.thread.join(timeout=2.0)
+        self.thread = None
+        while True:
+            try:
+                self.frames.get_nowait()
+            except queue.Empty:
+                break
+
+    def set_preferred_hand(self, preferred_hand: str) -> None:
+        with self.hand_lock:
+            self.preferred_hand = preferred_hand
+
+    def read_latest(self) -> HandFrame | None:
+        newest = None
+        while True:
+            try:
+                newest = self.frames.get_nowait()
+            except queue.Empty:
+                return newest
+
+    def _publish(self, frame: HandFrame) -> None:
+        try:
+            self.frames.put_nowait(frame)
+        except queue.Full:
+            try:
+                self.frames.get_nowait()
+            except queue.Empty:
+                pass
+            try:
+                self.frames.put_nowait(frame)
+            except queue.Full:
+                pass
+
+    def _run(self) -> None:
+        capture = None
+        hands = None
+        try:
+            capture = cv2.VideoCapture(self.camera_index, cv2.CAP_DSHOW)
+            capture.set(cv2.CAP_PROP_FRAME_WIDTH, self.width)
+            capture.set(cv2.CAP_PROP_FRAME_HEIGHT, self.height)
+            if not capture.isOpened():
+                self.error = "Не удалось открыть камеру. Проверьте подключение и доступ к камере."
+                return
+            detector = GestureDetector()
+            mp_hands = mp.solutions.hands
+            mp_draw = mp.solutions.drawing_utils
+            hands = mp_hands.Hands(
+                static_image_mode=False,
+                max_num_hands=2,
+                model_complexity=0,
+                min_detection_confidence=0.62,
+                min_tracking_confidence=0.58,
+            )
+            previous = time.perf_counter()
+            smoothed: tuple[float, float] | None = None
+            while not self.stop_event.is_set():
+                ok, image = capture.read()
+                if not ok:
+                    time.sleep(0.02)
+                    continue
+                image = cv2.flip(image, 1)
+                image = cv2.resize(
+                    image, (self.width, self.height), interpolation=cv2.INTER_AREA
+                )
+                rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+                result = hands.process(rgb)
+                pointer = None
+                gesture = Gesture.NONE
+                landmarks = None
+                with self.hand_lock:
+                    preferred_hand = self.preferred_hand
+                if result.multi_hand_landmarks:
+                    labels = result.multi_handedness or []
+                    selected = 0
+                    if preferred_hand != "Любая":
+                        desired = "Right" if preferred_hand == "Правая" else "Left"
+                        selected = next(
+                            (
+                                index
+                                for index, item in enumerate(labels)
+                                if item.classification[0].label == desired
+                            ),
+                            -1,
+                        )
+                    for hand_landmarks in result.multi_hand_landmarks:
+                        mp_draw.draw_landmarks(
+                            image, hand_landmarks, mp_hands.HAND_CONNECTIONS
+                        )
+                    if selected >= 0:
+                        landmarks = result.multi_hand_landmarks[selected]
+                if landmarks is not None:
+                    coords = [
+                        (point.x, point.y, point.z) for point in landmarks.landmark
+                    ]
+                    pointer = (coords[8][0], coords[8][1])
+                    if smoothed is None:
+                        smoothed = pointer
+                    else:
+                        smoothed = (
+                            0.32 * pointer[0] + 0.68 * smoothed[0],
+                            0.32 * pointer[1] + 0.68 * smoothed[1],
+                        )
+                    pointer = smoothed
+                    gesture = detector.classify(coords)
+                    px = int(pointer[0] * self.width)
+                    py = int(pointer[1] * self.height)
+                    cv2.circle(image, (px, py), 9, (50, 220, 255), -1, cv2.LINE_AA)
+                else:
+                    smoothed = None
+                    detector.positions.clear()
+                current = time.perf_counter()
+                elapsed = max(current - previous, 1e-6)
+                previous = current
+                self._publish(
+                    HandFrame(
+                        cv2.cvtColor(image, cv2.COLOR_BGR2RGB),
+                        pointer,
+                        gesture,
+                        1.0 / elapsed,
+                    )
+                )
+        except Exception as error:
+            self.error = f"Ошибка трекера: {error}"
+        finally:
+            if hands is not None:
+                hands.close()
+            if capture is not None:
+                capture.release()

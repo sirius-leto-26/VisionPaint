@@ -1,0 +1,31 @@
+{
+  "identifier": "diamond",
+  "name": "Ромб",
+  "difficulty": 1,
+  "params": {
+    "type": "VectorGroup",
+    "children": [
+      {
+        "type": "VectorPolygon",
+        "points": [
+          {
+            "x": 0.5,
+            "y": 0.16
+          },
+          {
+            "x": 0.77,
+            "y": 0.5
+          },
+          {
+            "x": 0.5,
+            "y": 0.84
+          },
+          {
+            "x": 0.23,
+            "y": 0.5
+          }
+        ]
+      }
+    ]
+  }
+}
