@@ -415,12 +415,13 @@ class VisionPaintWindow(ctk.CTk):
 
     def _change_difficulty(self, _value: str) -> None:
         self.template_index = 0
-        self.current_score = None
+        self._clear_board()
         self._refresh_challenge()
+        self.score_value.configure(text="Нарисуйте новую фигуру и нажмите «Проверить рисунок»", text_color=SECONDARY_TEXT)
 
     def _next_template(self) -> None:
         self.template_index = (self.template_index + 1) % len(self._eligible_templates())
-        self.current_score = None
+        self._clear_board()
         self._refresh_challenge()
         self.score_value.configure(text="Нарисуйте фигуру и нажмите «Проверить рисунок»", text_color=SECONDARY_TEXT)
 
