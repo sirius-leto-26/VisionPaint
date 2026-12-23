@@ -596,13 +596,22 @@ class VisionPaintWindow(ctk.CTk):
         fill = (0, 0, 0, 0) if stroke.erase else tuple(int(stroke.color[index:index + 2], 16) for index in (1, 3, 5)) + (255,)
         draw = ImageDraw.Draw(self.strokes_layer)
         if len(stroke.points) == 1:
+            x0 = x
+            y0 = y
             draw.ellipse((x - radius, y - radius, x + radius, y + radius), fill=fill)
         else:
             x0, y0 = self._denormalise(stroke.points[-2])
             draw.line((x0, y0, x, y), fill=fill, width=stroke.width, joint="curve")
             for px, py in ((x0, y0), (x, y)):
                 draw.ellipse((px - radius, py - radius, px + radius, py + radius), fill=fill)
-        self.strokes_canvas_photo.paste(self.strokes_layer)
+        padding = max(2, int(radius + 2))
+        left = max(0, int(min(x0, x) - padding))
+        top = max(0, int(min(y0, y) - padding))
+        right = min(self.strokes_layer.width, int(max(x0, x) + padding + 1))
+        bottom = min(self.strokes_layer.height, int(max(y0, y) + padding + 1))
+        if right > left and bottom > top:
+            patch = self.strokes_layer.crop((left, top, right, bottom))
+            self.strokes_canvas_photo.paste(patch, (left, top))
 
     def _denormalise(self, point: tuple[float, float]) -> tuple[float, float]:
         width, height, pad_x, pad_y = self._canvas_size()
