@@ -57,7 +57,6 @@ class VisionPaintWindow(ctk.CTk):
         self.title("VisionPaint")
         self.geometry("1440x920")
         self.minsize(1180, 760)
-        self.after(0, self._maximize_window)
         self.configure(fg_color=APP_BACKGROUND)
         self.grid_columnconfigure(0, weight=1)
         self.grid_rowconfigure(1, weight=1)
@@ -97,8 +96,10 @@ class VisionPaintWindow(ctk.CTk):
         self.protocol("WM_DELETE_WINDOW", self._close)
         self.after(33, self._tick)
         self.after(350, self._toggle_camera)
+        self.after(800, self._maximize_window)
 
     def _maximize_window(self) -> None:
+        self.update_idletasks()
         try:
             self.state("zoomed")
         except tk.TclError:
