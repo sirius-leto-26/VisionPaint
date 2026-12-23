@@ -57,6 +57,7 @@ class VisionPaintWindow(ctk.CTk):
         self.title("VisionPaint")
         self.geometry("1440x920")
         self.minsize(1180, 760)
+        self.after(0, self._maximize_window)
         self.configure(fg_color=APP_BACKGROUND)
         self.grid_columnconfigure(0, weight=1)
         self.grid_rowconfigure(1, weight=1)
@@ -67,6 +68,7 @@ class VisionPaintWindow(ctk.CTk):
         self.strokes: list[Stroke] = []
         self.active_stroke: Stroke | None = None
         self.mouse_drawing = False
+        self.mouse_stroke: Stroke | None = None
         self.current_color = self.settings.get("color", PALETTE[0])
         if self.current_color == "#20242E":
             self.current_color = PALETTE[-1]
@@ -95,6 +97,14 @@ class VisionPaintWindow(ctk.CTk):
         self.protocol("WM_DELETE_WINDOW", self._close)
         self.after(33, self._tick)
         self.after(350, self._toggle_camera)
+
+    def _maximize_window(self) -> None:
+        try:
+            self.state("zoomed")
+        except tk.TclError:
+            width = self.winfo_screenwidth()
+            height = self.winfo_screenheight()
+            self.geometry(f"{width}x{height}+0+0")
 
     def _load_settings(self) -> dict:
         try:
@@ -703,17 +713,17 @@ class VisionPaintWindow(ctk.CTk):
 
     def _mouse_start(self, event: tk.Event) -> None:
         self.mouse_drawing = True
-        self.active_stroke = Stroke([], self.current_color, self.current_width)
-        self.strokes.append(self.active_stroke)
-        self._append_point(self.active_stroke, event.x, event.y)
+        self.mouse_stroke = Stroke([], self.current_color, self.current_width)
+        self.strokes.append(self.mouse_stroke)
+        self._append_point(self.mouse_stroke, event.x, event.y)
 
     def _mouse_move(self, event: tk.Event) -> None:
-        if self.mouse_drawing and self.active_stroke:
-            self._append_point(self.active_stroke, event.x, event.y)
+        if self.mouse_drawing and self.mouse_stroke is not None:
+            self._append_point(self.mouse_stroke, event.x, event.y)
 
     def _mouse_stop(self, _event: tk.Event) -> None:
         self.mouse_drawing = False
-        self.active_stroke = None
+        self.mouse_stroke = None
 
     def _render_strokes_mask(self, width: int = 512, height: int = 384) -> VectorMask:
         image = np.zeros((height, width), dtype=np.uint8)
