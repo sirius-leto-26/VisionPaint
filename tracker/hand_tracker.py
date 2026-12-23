@@ -20,6 +20,7 @@ class HandFrame:
     pointer: tuple[float, float] | None
     gesture: Gesture
     fps: float
+    landmarks: tuple[tuple[float, float], ...] | None = None
 
 
 class HandTracker:
@@ -113,6 +114,7 @@ class HandTracker:
             smoothed: tuple[float, float] | None = None
             landmark_history: deque[np.ndarray] = deque(maxlen=3)
             pointer_history: deque[tuple[float, float]] = deque(maxlen=3)
+            hand_connections = tuple(mp_hands.HAND_CONNECTIONS)
             while not self.stop_event.is_set():
                 ok, image = capture.read()
                 if not ok:
@@ -125,6 +127,7 @@ class HandTracker:
                 pointer = None
                 gesture = Gesture.NONE
                 landmarks = None
+                landmark_points = None
                 with self.hand_lock:
                     preferred_hand = self.preferred_hand
                 if result.multi_hand_landmarks:
@@ -149,18 +152,30 @@ class HandTracker:
                         smoothed = (alpha * pointer[0] + (1 - alpha) * smoothed[0], alpha * pointer[1] + (1 - alpha) * smoothed[1])
                     pointer = smoothed
                     gesture = detector.classify(coords)
+                    landmark_points = tuple((float(point[0]), float(point[1])) for point in coords)
                     px = int(pointer[0] * self.width)
                     py = int(pointer[1] * self.height)
-                    cv2.circle(image, (px, py), 9, (50, 220, 255), -1, cv2.LINE_AA)
                 else:
                     smoothed = None
                     landmark_history.clear()
                     pointer_history.clear()
                     detector.reset()
+                cv2.GaussianBlur(image, (0, 0), 8.0, dst=image)
+                cv2.convertScaleAbs(image, alpha=0.92, beta=14, dst=image)
+                if landmark_points is not None:
+                    points = [(round(x * (self.width - 1)), round(y * (self.height - 1))) for x, y in landmark_points]
+                    for start, end in hand_connections:
+                        cv2.line(image, points[start], points[end], (32, 52, 65), 5, cv2.LINE_AA)
+                        cv2.line(image, points[start], points[end], (225, 244, 255), 2, cv2.LINE_AA)
+                    for index, point in enumerate(points):
+                        radius = 5 if index in (4, 8, 12, 16, 20) else 4
+                        cv2.circle(image, point, radius + 2, (32, 52, 65), -1, cv2.LINE_AA)
+                        cv2.circle(image, point, radius, (76, 222, 208), -1, cv2.LINE_AA)
+                        cv2.circle(image, point, max(1, radius // 2), (245, 255, 255), -1, cv2.LINE_AA)
                 current = time.perf_counter()
                 elapsed = max(current - previous, 1e-6)
                 previous = current
-                self._publish(HandFrame(cv2.cvtColor(image, cv2.COLOR_BGR2RGB), pointer, gesture, 1.0 / elapsed))
+                self._publish(HandFrame(cv2.cvtColor(image, cv2.COLOR_BGR2RGB), pointer, gesture, 1.0 / elapsed, landmark_points))
         except Exception as error:
             self.error = f"Ошибка трекера: {error}"
         finally:
