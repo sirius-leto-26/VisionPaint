@@ -71,6 +71,9 @@ class VisionPaintWindow(ctk.CTk):
         self.current_color = self.settings.get("color", PALETTE[0])
         if self.current_color == "#20242E":
             self.current_color = PALETTE[-1]
+        if self.current_color not in PALETTE:
+            self.current_color = PALETTE[0]
+        self.color_buttons: dict[str, ctk.CTkButton] = {}
         self.current_width = int(self.settings.get("width", 10))
         self.current_eraser_width = max(50, min(200, int(self.settings.get("eraser_width", 80))))
         self.camera: HandTracker | None = None
@@ -191,7 +194,9 @@ class VisionPaintWindow(ctk.CTk):
         swatches = ctk.CTkFrame(self.left, fg_color="transparent")
         swatches.pack(fill="x", padx=15, pady=(0, 15))
         for index, color in enumerate(PALETTE):
-            ctk.CTkButton(swatches, text="", width=31, height=31, corner_radius=16, fg_color=color, hover_color=color, border_width=2, border_color=BORDER_COLOR if color != self.current_color else "#F1F4F9", command=lambda value=color: self._set_color(value)).grid(row=0, column=index, padx=3, pady=4)
+            button = ctk.CTkButton(swatches, text="", width=31, height=31, corner_radius=16, fg_color=color, hover_color=color, border_width=2, border_color=BORDER_COLOR if color != self.current_color else "#F1F4F9", command=lambda value=color: self._set_color(value))
+            button.grid(row=0, column=index, padx=3, pady=4)
+            self.color_buttons[color] = button
         ctk.CTkLabel(self.left, text="РАЗМЕР КИСТИ", font=ctk.CTkFont(size=10, weight="bold"), text_color=SUBTLE_TEXT).pack(anchor="w", padx=20, pady=(1, 4))
         self.width_var = ctk.DoubleVar(value=self.current_width)
         self.width_slider = ctk.CTkSlider(self.left, from_=4, to=28, number_of_steps=12, variable=self.width_var, command=self._set_width)
@@ -426,7 +431,15 @@ class VisionPaintWindow(ctk.CTk):
         self.score_value.configure(text="Нарисуйте фигуру и нажмите «Проверить рисунок»", text_color=SECONDARY_TEXT)
 
     def _set_color(self, color: str) -> None:
+        if color not in PALETTE:
+            return
         self.current_color = color
+        self.active_stroke = None
+        self.last_pointer = None
+        self.mouse_drawing = False
+        self.mouse_stroke = None
+        for value, button in self.color_buttons.items():
+            button.configure(border_color="#F1F4F9" if value == color else BORDER_COLOR)
         self._save_settings()
 
     def _cycle_color(self) -> None:
