@@ -13,6 +13,17 @@ def _dilate(mask: np.ndarray, radius: int) -> np.ndarray:
     return cv2.dilate(mask.astype(np.uint8), kernel) > 0
 
 
+def _match_shape(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """Приводит маску a к форме b, если они разные."""
+    if a.shape == b.shape:
+        return a
+    return cv2.resize(
+        a.astype(np.uint8),
+        (b.shape[1], b.shape[0]),
+        interpolation=cv2.INTER_NEAREST,
+    ).astype(bool)
+
+
 class VectorMask:
     def __init__(self, data):
         self.data = np.asarray(data, dtype=bool)
@@ -25,20 +36,23 @@ class VectorMask:
     def shape(self):
         return self.data.shape
 
-    def iou(self, other: VectorMask) -> float:
-        a, b = self.data, other.data
+    def iou(self, other: "VectorMask") -> float:
+        b = other.data
+        a = _match_shape(self.data, b)
         inter = int(np.logical_and(a, b).sum())
         union = int(np.logical_or(a, b).sum())
         return float(inter / union) if union else 0.0
 
-    def dice(self, other: VectorMask) -> float:
-        a, b = self.data, other.data
+    def dice(self, other: "VectorMask") -> float:
+        b = other.data
+        a = _match_shape(self.data, b)
         inter = int(np.logical_and(a, b).sum())
         denom = int(a.sum()) + int(b.sum())
         return float(2 * inter / denom) if denom else 0.0
 
-    def tolerant_scores(self, other: VectorMask, tolerance: int = 14):
-        a, b = self.data, other.data
+    def tolerant_scores(self, other: "VectorMask", tolerance: int = 14):
+        b = other.data
+        a = _match_shape(self.data, b)
         sa, sb = int(a.sum()), int(b.sum())
         if sa == 0 and sb == 0:
             return 1.0, 1.0

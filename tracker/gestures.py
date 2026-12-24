@@ -1,61 +1,86 @@
 from __future__ import annotations
 
 import math
-import time
-from collections import deque
-from collections.abc import Sequence
 from enum import StrEnum
+from typing import Sequence
 
 
 class Gesture(StrEnum):
-    NONE = "Нет руки"
+    NONE = "Нет жеста"
     DRAW = "Рисовать"
+    MOVE = "Переместить курсор"
     ERASE = "Стереть"
-    PALETTE = "Цвет"
-    OPEN = "Открытая ладонь"
-    CLEAR = "Очистить"
 
 
 class GestureDetector:
     def __init__(self) -> None:
-        self.positions: deque[tuple[float, float, float]] = deque(maxlen=8)
-        self.last_clear = 0.0
+        self.last_gesture = Gesture.NONE
+        self.candidate_gesture = Gesture.NONE
+        self.candidate_count = 0
+        self.missing_count = 0
 
     @staticmethod
-    def distance(a: Sequence[float], b: Sequence[float]) -> float:
-        return math.hypot(a[0] - b[0], a[1] - b[1])
+    def _angle(a: Sequence[float], b: Sequence[float], c: Sequence[float]) -> float:
+        first = tuple(a[index] - b[index] for index in range(3))
+        second = tuple(c[index] - b[index] for index in range(3))
+        first_length = math.sqrt(sum(value * value for value in first))
+        second_length = math.sqrt(sum(value * value for value in second))
+        if first_length < 1e-8 or second_length < 1e-8:
+            return 0.0
+        cosine = sum(first[index] * second[index] for index in range(3)) / (first_length * second_length)
+        return math.degrees(math.acos(max(-1.0, min(1.0, cosine))))
 
-    def classify(
-        self, points: Sequence[Sequence[float]], now: float | None = None
-    ) -> Gesture:
-        instant = time.monotonic() if now is None else now
-        wrist = points[0]
-        tips = (4, 8, 12, 16, 20)
-        joints = (2, 6, 10, 14, 18)
-        palm = max(self.distance(points[5], points[17]), 0.04)
-        extended = [
-            self.distance(points[tip], wrist)
-            > self.distance(points[joint], wrist) * 1.12
-            for tip, joint in zip(tips[1:], joints[1:])
-        ]
-        self.positions.append((instant, wrist[0], wrist[1]))
-        if sum(extended) == 0:
-            return Gesture.ERASE
-        if self.distance(points[4], points[8]) < palm * 0.34:
-            return Gesture.PALETTE
-        if extended[0] and not any(extended[1:]):
+    @classmethod
+    def _is_extended(cls, points: Sequence[Sequence[float]], mcp: int, pip: int, tip: int, palm: float) -> bool:
+        angle = cls._angle(points[mcp], points[pip], points[tip])
+        wrist_reach = math.dist(points[0], points[tip])
+        pip_reach = math.dist(points[0], points[pip])
+        segment_reach = math.dist(points[pip], points[tip])
+        return angle >= 148.0 and wrist_reach >= pip_reach + palm * 0.16 and segment_reach >= palm * 0.26
+
+    @classmethod
+    def _classify_raw(cls, points: Sequence[Sequence[float]]) -> Gesture:
+        palm = max(math.dist(points[5], points[17]), 0.035)
+        palm_center = points[9]
+        finger_chains = ((5, 6, 8), (9, 10, 12), (13, 14, 16), (17, 18, 20))
+        extended = tuple(cls._is_extended(points, *chain, palm) for chain in finger_chains)
+        tip_distances = tuple(math.dist(points[tip], palm_center) for tip in (8, 12, 16, 20))
+        curled = tuple(
+            cls._angle(points[mcp], points[pip], points[tip]) < 158.0
+            and distance < palm * 1.28
+            for (mcp, pip, tip), distance in zip(finger_chains, tip_distances)
+        )
+        if all(extended[:2]):
+            return Gesture.MOVE
+        if extended[0] and not extended[1] and not extended[2]:
             return Gesture.DRAW
-        if all(extended):
-            if len(self.positions) >= 5:
-                first = self.positions[0]
-                last = self.positions[-1]
-                elapsed = last[0] - first[0]
-                if (
-                    0.08 <= elapsed <= 0.7
-                    and abs(last[1] - first[1]) > 0.16
-                    and instant - self.last_clear > 1.2
-                ):
-                    self.last_clear = instant
-                    return Gesture.CLEAR
-            return Gesture.OPEN
-        return Gesture.OPEN
+        if all(curled) and sum(tip_distances) / 4 < palm * 1.12:
+            return Gesture.ERASE
+        return Gesture.NONE
+
+    def classify(self, points: Sequence[Sequence[float]], now: float | None = None) -> Gesture:
+        raw = self._classify_raw(points)
+        if raw == Gesture.NONE:
+            self.candidate_gesture = Gesture.NONE
+            self.candidate_count = 0
+            self.missing_count += 1
+            if self.missing_count <= 2 and self.last_gesture in (Gesture.DRAW, Gesture.MOVE, Gesture.ERASE):
+                return self.last_gesture
+            self.last_gesture = Gesture.NONE
+            return Gesture.NONE
+        self.missing_count = 0
+        if raw == self.candidate_gesture:
+            self.candidate_count += 1
+        else:
+            self.candidate_gesture = raw
+            self.candidate_count = 1
+        required = 3 if raw == Gesture.ERASE else 2
+        if self.candidate_count >= required:
+            self.last_gesture = raw
+        return self.last_gesture
+
+    def reset(self) -> None:
+        self.last_gesture = Gesture.NONE
+        self.candidate_gesture = Gesture.NONE
+        self.candidate_count = 0
+        self.missing_count = 0

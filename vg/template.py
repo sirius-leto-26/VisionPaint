@@ -103,13 +103,16 @@ class MaskTemplate:
             self._paths = ()
             self._closed = ()
             return
-        paths, closed = [], []
+        paths, closed, thickness = [], [], []
         for shape in self.shapes:
-            for pts, is_closed in _sample_shape(shape):
+            for pts, is_closed, th in _sample_shape(shape):
                 paths.append(pts)
                 closed.append(is_closed)
+                thickness.append(th)
         self._paths = tuple(paths)
         self._closed = tuple(closed)
+        if not self.thickness:
+            self.thickness = tuple(thickness)
 
     @property
     def paths(self):

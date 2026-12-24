@@ -8,12 +8,15 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from tkinter import filedialog, messagebox
+from tkinter import font as tkfont
+from typing import Callable
 
 import customtkinter as ctk
 import cv2
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw, ImageTk
 
+from app.CTkScrollableDropdown import CTkScrollableDropdown
 from app.cameras import CameraDevice, discover_cameras
 from app.ribbon import RibbonUI
 from app.templates import TEMPLATES
@@ -21,35 +24,126 @@ from tracker import HandFrame, HandTracker
 from tracker.gestures import Gesture
 from vg import MaskTemplate, VectorMask
 
+
 ROOT = Path(__file__).resolve().parents[1]
 SESSION_DIR = ROOT / "data" / "sessions"
 SETTINGS_PATH = SESSION_DIR / "settings.json"
 SCORES_PATH = SESSION_DIR / "scores.json"
+FONT_PATH = ROOT / "data" / "fonts" / "NotoSerifDisplay_Condensed-Black.ttf"
 
-PALETTE = ("#6C8CE8", "#F06449", "#E6A817", "#48B984", "#A77BE8", "#E8EDF5")
+PALETTE = ("#0047AB", "#F06449", "#E6A817", "#48B984", "#A77BE8", "#FFFFFF")
 PALETTE_NAMES = {
-    "Синий": "#6C8CE8",
+    "Синий": "#0047AB",
     "Красный": "#F06449",
     "Жёлтый": "#E6A817",
     "Зелёный": "#48B984",
     "Фиолетовый": "#A77BE8",
-    "Белый": "#E8EDF5",
+    "Белый": "#FFFFFF",
 }
-WIDTH_VALUES = ("4 px", "6 px", "10 px", "14 px", "20 px")
-WIDTH_MAX = 200
+
+APP_BACKGROUND   = "#000000"
+PANEL_BACKGROUND = "#0B0E12"
+BOARD_BACKGROUND = "#050709"
+BOARD_RGB        = (5, 7, 9)
+PRIMARY_TEXT     = "#FFFFFF"
+SECONDARY_TEXT   = "#A8B0BA"
+SUBTLE_TEXT      = "#6B737D"
+BORDER_COLOR     = "#0A3A80"
+ACCENT_COLOR     = "#0047AB"
+
+CONTROL_BACKGROUND = "#0F141B"
+CONTROL_HOVER      = "#18202B"
+DROPDOWN_BACKGROUND = "#0B0E12"
+DROPDOWN_HOVER      = "#151B22"
 
 WEB_PREVIEW_W = 200
 WEB_PREVIEW_H = 150
 WEB_PREVIEW_SIZE = (WEB_PREVIEW_W - 4, WEB_PREVIEW_H - 4)
 
-APP_BACKGROUND = "#0D1118"
-PANEL_BACKGROUND = "#151B25"
-BOARD_BACKGROUND = "#0E151E"
-BOARD_RGB = (14, 21, 30)
-PRIMARY_TEXT = "#F1F4F9"
-SECONDARY_TEXT = "#A4B0C1"
-SUBTLE_TEXT = "#78869A"
-BORDER_COLOR = "#273242"
+WIDTH_VALUES = ("4 px", "6 px", "10 px", "14 px", "20 px")
+WIDTH_MAX = 200
+
+CUSTOM_FONT_FAMILY: str | None = None
+
+
+FONT_FAMILY_HINTS = ("Noto", "Serif", "Display")
+FONT_WEIGHT_HINTS = ("Black", "Condensed")
+FONT_FALLBACK_WEIGHT = "Black"
+FONT_AVAILABLE_FILTER = "Noto"
+
+
+def _load_custom_font() -> str | None:
+    if not FONT_PATH.exists():
+        print(f"[VisionPaint] Font file not found: {FONT_PATH}")
+        return None
+    try:
+        ctk.FontManager.load_font(str(FONT_PATH))
+    except Exception as error:
+        print(f"[VisionPaint] Failed to load font: {error}")
+        return None
+
+    candidates = [
+        f for f in tkfont.families()
+        if all(hint in f for hint in FONT_FAMILY_HINTS[:1])
+        and any(hint in f for hint in FONT_FAMILY_HINTS[1:])
+    ]
+    if candidates:
+        preferred = next(
+            (f for f in candidates if all(h in f for h in FONT_WEIGHT_HINTS)),
+            None,
+        ) or next(
+            (f for f in candidates if FONT_FALLBACK_WEIGHT in f),
+            None,
+        ) or candidates[0]
+        print(f"[VisionPaint] Custom font family: {preferred!r}")
+        return preferred
+
+    print("[VisionPaint] Font loaded but no matching family found. "
+          "Available Noto families:",
+          [f for f in tkfont.families() if FONT_AVAILABLE_FILTER in f])
+    return None
+
+
+def _chamfer_score(
+    drawing: VectorMask,
+    target: VectorMask,
+    max_dist: float = 40.0,
+) -> float:
+    b = target.data.astype(np.uint8)
+    a = drawing.data.astype(np.uint8)
+    if a.shape != b.shape:
+        a = cv2.resize(a, (b.shape[1], b.shape[0]), interpolation=cv2.INTER_NEAREST)
+    if not a.any() and not b.any():
+        return 1.0
+    if not a.any() or not b.any():
+        return 0.0
+    dt_b = cv2.distanceTransform(1 - b, cv2.DIST_L2, 5)
+    dt_a = cv2.distanceTransform(1 - a, cv2.DIST_L2, 5)
+    d_ab = float(dt_b[a > 0].mean())
+    d_ba = float(dt_a[b > 0].mean())
+    dist = (d_ab + d_ba) / 2.0
+    return max(0.0, 1.0 - dist / max_dist)
+
+
+def _align_to_template(drawing: VectorMask, target: VectorMask) -> VectorMask:
+    b = target.data.astype(np.uint8) * 255
+    a = drawing.data.astype(np.uint8) * 255
+    if a.shape != b.shape:
+        a = cv2.resize(a, (b.shape[1], b.shape[0]), interpolation=cv2.INTER_NEAREST)
+    ys, xs = np.where(a > 0)
+    ty, tx = np.where(b > 0)
+    if len(xs) == 0 or len(tx) == 0:
+        return VectorMask(a > 0)
+    ax0, ax1, ay0, ay1 = xs.min(), xs.max(), ys.min(), ys.max()
+    tx0, tx1, ty0, ty1 = tx.min(), tx.max(), ty.min(), ty.max()
+    crop = a[ay0:ay1 + 1, ax0:ax1 + 1]
+    tw, th = tx1 - tx0 + 1, ty1 - ty0 + 1
+    if tw <= 0 or th <= 0:
+        return VectorMask(a > 0)
+    scaled = cv2.resize(crop, (tw, th), interpolation=cv2.INTER_NEAREST)
+    canvas = np.zeros_like(b)
+    canvas[ty0:ty1 + 1, tx0:tx1 + 1] = scaled
+    return VectorMask(canvas > 0)
 
 
 @dataclass(slots=True)
@@ -63,8 +157,18 @@ class Stroke:
 class VisionPaintWindow(ctk.CTk):
     def __init__(self) -> None:
         super().__init__()
+
         ctk.set_appearance_mode("dark")
         ctk.set_default_color_theme("blue")
+
+        global CUSTOM_FONT_FAMILY
+        family = _load_custom_font()
+        if family:
+            CUSTOM_FONT_FAMILY = family
+            ctk.ThemeManager.theme["CTkFont"]["family"] = family
+        else:
+            CUSTOM_FONT_FAMILY = ctk.ThemeManager.theme["CTkFont"]["family"]
+
         self.title("VisionPaint")
         self.geometry("1440x920")
         self.minsize(1180, 760)
@@ -72,22 +176,43 @@ class VisionPaintWindow(ctk.CTk):
         self.grid_columnconfigure(0, weight=1)
         self.grid_rowconfigure(1, weight=1)
 
-        # ---------- состояние ----------
         self.settings = self._load_settings()
         self.camera_devices: dict[str, CameraDevice] = {}
         self.selected_camera: CameraDevice | None = None
+        self.camera_dropdown: CTkScrollableDropdown | None = None
         self.strokes: list[Stroke] = []
         self.active_stroke: Stroke | None = None
         self.mouse_drawing = False
+        self.mouse_stroke: Stroke | None = None
+
         self.current_color = self.settings.get("color", PALETTE[0])
         if self.current_color == "#20242E":
             self.current_color = PALETTE[-1]
+        if self.current_color not in PALETTE:
+            self.current_color = PALETTE[0]
         self.current_width = int(self.settings.get("width", 10))
+        self.current_eraser_width = max(
+            50, min(200, int(self.settings.get("eraser_width", 80)))
+        )
+
         self.camera: HandTracker | None = None
         self.active_camera_identity: str | None = None
+        self._last_packet: HandFrame | None = None
+        self.camera_canvas_photo: ImageTk.PhotoImage | None = None
+        self.camera_canvas_item: int | None = None
+        self.hand_cursor_items: tuple[int, int] | None = None
+        self.strokes_layer: Image.Image | None = None
+        self.stroke_tile_size = 128
+        self.stroke_tiles: dict[tuple[int, int], tuple[ImageTk.PhotoImage, int]] = {}
+        self.gesture_miss_count = 0
         self.previous_gesture = Gesture.NONE
         self.last_pointer: tuple[float, float] | None = None
         self.hand_cursor: tuple[float, float, bool] | None = None
+
+        self.webcam_visible = bool(self.settings.get("webcam_visible", True))
+        self._webcam_image_ref = None
+        self._webcam_showing_placeholder = False
+
         self.template_index = 0
         self.difficulty_filter = 0
         self.game_mode = False
@@ -97,32 +222,32 @@ class VisionPaintWindow(ctk.CTk):
         self.current_template: MaskTemplate | None = None
         self.hand_var = ctk.StringVar(value=self.settings.get("hand", "Любая"))
 
-        # webcam preview state
-        self.webcam_visible = bool(self.settings.get("webcam_visible", True))
-        self._webcam_image_ref = None
-        self._webcam_showing_placeholder = False
-
-        # ---------- Ribbon ----------
         self.ribbon = RibbonUI(self)
         self.ribbon.grid(row=0, column=0, sticky="ew")
         self._build_ribbon()
 
-        # ---------- Рабочая область ----------
         self._build_board()
         self._build_status_bar()
 
-        # ---------- Первичные данные ----------
         self._refresh_cameras()
         self._refresh_challenge()
         self._draw_board()
-        self._apply_webcam_visibility()
+        self.after(10, self._apply_webcam_visibility)
 
         self.protocol("WM_DELETE_WINDOW", self._close)
         self.after(33, self._tick)
+        self.after(350, self._toggle_camera)
+        self.after(800, self._maximize_window)
 
-    # ================================================================
-    #  Настройки / сохранение
-    # ================================================================
+    def _maximize_window(self) -> None:
+        self.update_idletasks()
+        try:
+            self.state("zoomed")
+        except tk.TclError:
+            width = self.winfo_screenwidth()
+            height = self.winfo_screenheight()
+            self.geometry(f"{width}x{height}+0+0")
+
     def _load_settings(self) -> dict:
         try:
             return json.loads(SETTINGS_PATH.read_text(encoding="utf-8"))
@@ -135,6 +260,7 @@ class VisionPaintWindow(ctk.CTk):
             {
                 "color": self.current_color,
                 "width": self.current_width,
+                "eraser_width": self.current_eraser_width,
                 "webcam_visible": self.webcam_visible,
             }
         )
@@ -187,7 +313,7 @@ class VisionPaintWindow(ctk.CTk):
         return v.isdigit()
 
     # ================================================================
-    #  Построение Ribbon
+    #  Ribbon
     # ================================================================
     def _build_ribbon(self) -> None:
         tab_file = self.ribbon.add_tab("Файл")
@@ -252,10 +378,7 @@ class VisionPaintWindow(ctk.CTk):
         self.hand_dd.widget.set(self.hand_var.get())
 
         g = tab_cam.add_group("Вид")
-        self.btn_webcam = g.add_button(
-            "Скрыть превью" if self.webcam_visible else "Показать превью",
-            self._toggle_webcam_preview,
-        )
+        self.btn_webcam = g.add_button("Скрыть превью", self._toggle_webcam_preview)
 
         tab_game = self.ribbon.add_tab("Игра")
         g = tab_game.add_group("Режим")
@@ -275,14 +398,14 @@ class VisionPaintWindow(ctk.CTk):
         self.btn_next.configure(state="disabled")
 
     # ================================================================
-    #  Построение холста, референса, превью вебки
+    #  Холст
     # ================================================================
     def _build_board(self) -> None:
         self.board_panel = ctk.CTkFrame(
             self,
             fg_color=PANEL_BACKGROUND,
             corner_radius=18,
-            border_width=1,
+            border_width=2,
             border_color=BORDER_COLOR,
         )
         self.board_panel.grid(row=1, column=0, sticky="nsew", padx=22, pady=(0, 22))
@@ -296,7 +419,7 @@ class VisionPaintWindow(ctk.CTk):
         self.board_title = ctk.CTkLabel(
             header,
             text="Свободный рисунок",
-            font=ctk.CTkFont(size=19, weight="bold"),
+            font=ctk.CTkFont(size=19, weight="normal"),
             text_color=PRIMARY_TEXT,
         )
         self.board_title.grid(row=0, column=0, sticky="w")
@@ -304,7 +427,7 @@ class VisionPaintWindow(ctk.CTk):
         self.challenge_name = ctk.CTkLabel(
             header,
             text="",
-            font=ctk.CTkFont(size=15, weight="bold"),
+            font=ctk.CTkFont(size=15, weight="normal"),
             text_color=PRIMARY_TEXT,
         )
         self.challenge_name.grid(row=0, column=1, sticky="e", padx=(0, 14))
@@ -317,14 +440,12 @@ class VisionPaintWindow(ctk.CTk):
         )
         self.template_label.grid(row=0, column=2, sticky="e")
 
-        # контейнер: canvas | reference
         self._content = ctk.CTkFrame(self.board_panel, fg_color="transparent")
         self._content.grid(row=1, column=0, sticky="nsew", padx=22, pady=(4, 22))
         self._content.grid_columnconfigure(0, weight=1)
         self._content.grid_columnconfigure(1, weight=0, minsize=280)
         self._content.grid_rowconfigure(0, weight=1)
 
-        # обёртка канваса (чтобы place() превью работал стабильно)
         self._canvas_holder = ctk.CTkFrame(self._content, fg_color="transparent")
         self._canvas_holder.grid(row=0, column=0, sticky="nsew")
         self._canvas_holder.grid_columnconfigure(0, weight=1)
@@ -343,7 +464,6 @@ class VisionPaintWindow(ctk.CTk):
         self.canvas.bind("<B1-Motion>", self._mouse_move)
         self.canvas.bind("<ButtonRelease-1>", self._mouse_stop)
 
-        # ---------- превью вебки ----------
         self.webcam_frame = ctk.CTkFrame(
             self._canvas_holder,
             fg_color="#05080D",
@@ -353,7 +473,7 @@ class VisionPaintWindow(ctk.CTk):
             width=WEB_PREVIEW_W,
             height=WEB_PREVIEW_H,
         )
-        self.webcam_frame.pack_propagate(False)  # не сжиматься под содержимое
+        self.webcam_frame.pack_propagate(False)
 
         self.webcam_label = ctk.CTkLabel(
             self.webcam_frame,
@@ -362,10 +482,8 @@ class VisionPaintWindow(ctk.CTk):
             font=ctk.CTkFont(size=11),
             fg_color="transparent",
         )
-        # центрируем вручную; label сам подстроится под размер картинки
         self.webcam_label.place(relx=0.5, rely=0.5, anchor="center")
 
-        # ---------- референс ----------
         self.reference_panel = ctk.CTkFrame(
             self._content,
             fg_color=PANEL_BACKGROUND,
@@ -380,7 +498,7 @@ class VisionPaintWindow(ctk.CTk):
         ctk.CTkLabel(
             self.reference_panel,
             text="ЭТАЛОН",
-            font=ctk.CTkFont(size=10, weight="bold"),
+            font=ctk.CTkFont(size=10, weight="normal"),
             text_color=SUBTLE_TEXT,
         ).grid(row=0, column=0, sticky="w", padx=14, pady=(12, 6))
 
@@ -397,7 +515,7 @@ class VisionPaintWindow(ctk.CTk):
             "<Configure>",
             lambda _e: self._draw_template_preview(self.current_template),
         )
-        self.reference_panel.grid_remove()  # показываем только в игровом режиме
+        self.reference_panel.grid_remove()
 
         self.bind("<Control-z>", lambda _e: self._undo())
         self.bind("<Control-s>", lambda _e: self._save_image())
@@ -523,15 +641,31 @@ class VisionPaintWindow(ctk.CTk):
         if self.camera is not None:
             self.camera.stop()
             self.camera = None
-        self.btn_camera.configure(text="Включить")
+        self._last_packet = None
+        self._clear_camera_frame()
+        if hasattr(self, "btn_camera"):
+            self.btn_camera.configure(text="Включить")
         self._toggle_camera()
+
+    def _clear_camera_frame(self) -> None:
+        self.camera_canvas_photo = None
+        self.camera_canvas_item = None
+        self.strokes_layer = None
+        self.stroke_tiles.clear()
+        if hasattr(self, "canvas"):
+            self.canvas.delete("camera-feed")
+            self.canvas.delete("stroke-layer")
+            self._draw_board()
 
     def _toggle_camera(self) -> None:
         if self.camera is not None:
             self.camera.stop()
             self.camera = None
             self.active_camera_identity = None
-            self.btn_camera.configure(text="Включить")
+            self._last_packet = None
+            if hasattr(self, "btn_camera"):
+                self.btn_camera.configure(text="Включить")
+            self._clear_camera_frame()
             self._set_camera_status("Камера выключена")
             self.gesture_label.configure(text="", text_color=SECONDARY_TEXT)
             self.active_stroke = None
@@ -559,7 +693,8 @@ class VisionPaintWindow(ctk.CTk):
             messagebox.showerror("VisionPaint", str(error), parent=self)
             return
 
-        self.btn_camera.configure(text="Выключить")
+        if hasattr(self, "btn_camera"):
+            self.btn_camera.configure(text="Выключить")
         self._set_camera_status("Подключаем камеру…", "#E6AD57")
 
     def _change_camera(self, value: str) -> None:
@@ -600,62 +735,38 @@ class VisionPaintWindow(ctk.CTk):
     # ================================================================
     #  Превью вебки
     # ================================================================
-    def _toggle_webcam_preview(self) -> None:
-        self.webcam_visible = not self.webcam_visible
-        self._apply_webcam_visibility()
-        if hasattr(self, "btn_webcam"):
-            self.btn_webcam.configure(
-                text="Скрыть превью" if self.webcam_visible else "Показать превью"
-            )
-        self._save_settings()
-
     def _apply_webcam_visibility(self) -> None:
         if not hasattr(self, "webcam_frame"):
             return
         if self.webcam_visible:
-            # размеры заданы в конструкторе — place() без width/height
-            self.webcam_frame.place(
-                relx=1.0,
-                rely=0.0,
-                x=-12,
-                y=12,
-                anchor="ne",
-            )
+            self.webcam_frame.place(relx=1.0, rely=0.0, x=-12, y=12, anchor="ne")
             self.webcam_frame.lift()
+            if hasattr(self, "btn_webcam"):
+                self.btn_webcam.configure(text="Скрыть превью")
         else:
             self.webcam_frame.place_forget()
+            if hasattr(self, "btn_webcam"):
+                self.btn_webcam.configure(text="Показать превью")
+
+    def _toggle_webcam_preview(self) -> None:
+        self.webcam_visible = not self.webcam_visible
+        self._apply_webcam_visibility()
+        self._save_settings()
 
     def _get_camera_preview_frame(self):
-        """Пытается получить последний сырой кадр из HandTracker."""
-        if self.camera is None:
+        packet = self._last_packet
+        if packet is None:
             return None
-        for attr in (
-            "last_frame",
-            "raw_frame",
-            "current_frame",
-            "latest_frame",
-            "_last_frame",
-        ):
-            frame = getattr(self.camera, attr, None)
+        for attr in ("image", "frame", "raw_frame", "bgr", "rgb", "raw", "preview"):
+            frame = getattr(packet, attr, None)
             if frame is not None and hasattr(frame, "shape") and len(frame.shape) == 3:
                 return frame
-        for method in ("get_frame", "read_frame", "get_raw_frame", "snapshot"):
-            fn = getattr(self.camera, method, None)
-            if callable(fn):
-                try:
-                    result = fn()
-                    if (
-                        result is not None
-                        and hasattr(result, "shape")
-                        and len(result.shape) == 3
-                    ):
-                        return result
-                except Exception:
-                    pass
         return None
 
     def _update_webcam_preview(self) -> None:
-        if not self.webcam_visible or not hasattr(self, "webcam_label"):
+        if not hasattr(self, "webcam_label"):
+            return
+        if not self.webcam_visible:
             return
         frame = self._get_camera_preview_frame()
         if frame is None:
@@ -666,8 +777,7 @@ class VisionPaintWindow(ctk.CTk):
             return
         self._webcam_showing_placeholder = False
         try:
-            rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-            image = Image.fromarray(rgb).resize(WEB_PREVIEW_SIZE, Image.BILINEAR)
+            image = Image.fromarray(frame).resize(WEB_PREVIEW_SIZE, Image.BILINEAR)
             ctk_image = ctk.CTkImage(
                 light_image=image,
                 dark_image=image,
@@ -793,12 +903,8 @@ class VisionPaintWindow(ctk.CTk):
             if len(px) == 1:
                 x, y = px[0]
                 canvas.create_oval(
-                    x - 2,
-                    y - 2,
-                    x + 2,
-                    y + 2,
-                    fill="#9CB9ED",
-                    outline="",
+                    x - 2, y - 2, x + 2, y + 2,
+                    fill=ACCENT_COLOR, outline="",
                     tags=("reference",),
                 )
                 continue
@@ -809,7 +915,7 @@ class VisionPaintWindow(ctk.CTk):
                 flat.extend(px[0])
             canvas.create_line(
                 *flat,
-                fill="#9CB9ED",
+                fill=ACCENT_COLOR,
                 width=2,
                 smooth=False,
                 joinstyle="round",
@@ -858,15 +964,29 @@ class VisionPaintWindow(ctk.CTk):
                     self.camera.stop()
                     self.camera = None
                     self.active_camera_identity = None
-                    self.btn_camera.configure(text="Включить")
+                    self._last_packet = None
+                    self._clear_camera_frame()
+                    if hasattr(self, "btn_camera"):
+                        self.btn_camera.configure(text="Включить")
                 else:
                     packet = self.camera.read_latest()
                     if packet is not None:
+                        self._last_packet = packet
+                    reader = getattr(self.camera, "read_samples", None)
+                    samples = reader() if callable(reader) else None
+                    if samples:
+                        for pointer, gesture in samples:
+                            self._process_hand_point(pointer, gesture)
+                        self._draw_hand_cursor()
+                    elif packet is not None:
                         self._process_hand(packet)
             self._update_webcam_preview()
         finally:
             self.after(33, self._tick)
 
+    # ================================================================
+    #  Координаты
+    # ================================================================
     def _canvas_size(self) -> tuple[int, int, int, int]:
         width = max(1, self.canvas.winfo_width())
         height = max(1, self.canvas.winfo_height())
@@ -888,39 +1008,56 @@ class VisionPaintWindow(ctk.CTk):
             max(0.0, min(1.0, (y - pad_y) / max(1, height - 2 * pad_y))),
         )
 
+    # ================================================================
+    #  Жесты
+    # ================================================================
     def _process_hand(self, packet: HandFrame) -> None:
-        gesture = packet.gesture
-        if gesture == Gesture.PALETTE and self.previous_gesture != Gesture.PALETTE:
-            self._cycle_color()
-        if gesture == Gesture.CLEAR and self.previous_gesture != Gesture.CLEAR:
-            self._clear_board()
-        if packet.pointer is None:
+        self._process_hand_point(packet.pointer, packet.gesture)
+        self.previous_gesture = packet.gesture
+
+    def _process_hand_point(self, pointer, gesture) -> None:
+        if gesture == Gesture.NONE:
+            self.gesture_miss_count += 1
+            if self.active_stroke is not None and self.gesture_miss_count <= 4:
+                gesture = Gesture.ERASE if self.active_stroke.erase else Gesture.DRAW
+            elif self.gesture_miss_count > 4:
+                self.active_stroke = None
+                self.last_pointer = None
+        else:
+            self.gesture_miss_count = 0
+        if pointer is None:
             self.hand_cursor = None
+            if self.gesture_miss_count > 4 or gesture in (Gesture.MOVE, Gesture.NONE):
+                self.active_stroke = None
+                self.last_pointer = None
+        elif gesture == Gesture.NONE:
+            self.hand_cursor = None
+            self.active_stroke = None
+            self.last_pointer = None
+        elif gesture == Gesture.MOVE:
+            x, y = self._from_camera(pointer)
+            self.hand_cursor = (x, y, False)
             self.active_stroke = None
             self.last_pointer = None
         elif gesture in (Gesture.DRAW, Gesture.ERASE):
-            x, y = self._from_camera(packet.pointer)
+            x, y = self._from_camera(pointer)
             erase = gesture == Gesture.ERASE
             self.hand_cursor = (x, y, erase)
+            stroke_width = self.current_eraser_width if erase else self.current_width
             if self.active_stroke is None or self.active_stroke.erase != erase:
-                self.active_stroke = Stroke(
-                    [],
-                    self.current_color,
-                    max(10, self.current_width + 10) if erase else self.current_width,
-                    erase,
-                )
+                self.active_stroke = Stroke([], self.current_color, stroke_width, erase)
                 self.strokes.append(self.active_stroke)
                 self.last_pointer = None
+            self.active_stroke.width = stroke_width
             self._append_point(self.active_stroke, x, y)
             self._draw_hand_cursor()
-        else:
+        if pointer is None or (gesture == Gesture.NONE and self.gesture_miss_count > 4):
             self.hand_cursor = None
-            self.active_stroke = None
-            self.last_pointer = None
-        if gesture not in (Gesture.DRAW, Gesture.ERASE) or packet.pointer is None:
             self.canvas.delete("hand-cursor")
-        self.previous_gesture = gesture
 
+    # ================================================================
+    #  Рисование (тайловый рендер)
+    # ================================================================
     def _append_point(self, stroke: Stroke, x: float, y: float) -> None:
         point = self._normalise(x, y)
         if stroke.points:
@@ -930,13 +1067,52 @@ class VisionPaintWindow(ctk.CTk):
                 max(1, self.canvas.winfo_width() - 2 * pad_x),
                 max(1, self.canvas.winfo_height() - 2 * pad_y),
             )
-            if math.dist(last, point) * scale < 2.0:
+            if math.dist(last, point) * scale < 0.8:
                 return
-            x0, y0 = self._denormalise(last)
-            self._draw_segment(stroke, x0, y0, x, y)
-        else:
-            self._draw_dot(stroke, x, y)
         stroke.points.append(point)
+        if self.strokes_layer is None:
+            self._draw_board()
+            return
+        x, y = self._denormalise(point)
+        radius = stroke.width / 2
+        fill = (
+            (0, 0, 0, 0)
+            if stroke.erase
+            else tuple(int(stroke.color[i : i + 2], 16) for i in (1, 3, 5)) + (255,)
+        )
+        draw = ImageDraw.Draw(self.strokes_layer)
+        if len(stroke.points) == 1:
+            x0 = x
+            y0 = y
+            draw.ellipse((x - radius, y - radius, x + radius, y + radius), fill=fill)
+        else:
+            x0, y0 = self._denormalise(stroke.points[-2])
+            draw.line((x0, y0, x, y), fill=fill, width=stroke.width, joint="curve")
+            for px, py in ((x0, y0), (x, y)):
+                draw.ellipse((px - radius, py - radius, px + radius, py + radius), fill=fill)
+        padding = max(2, int(radius + 2))
+        left = max(0, int(min(x0, x) - padding))
+        top = max(0, int(min(y0, y) - padding))
+        right = min(self.strokes_layer.width, int(max(x0, x) + padding + 1))
+        bottom = min(self.strokes_layer.height, int(max(y0, y) + padding + 1))
+        tile_size = self.stroke_tile_size
+        for tile_y in range(top // tile_size, (bottom - 1) // tile_size + 1):
+            for tile_x in range(left // tile_size, (right - 1) // tile_size + 1):
+                tile_left = tile_x * tile_size
+                tile_top = tile_y * tile_size
+                tile_right = min(tile_left + tile_size, self.strokes_layer.width)
+                tile_bottom = min(tile_top + tile_size, self.strokes_layer.height)
+                tile = self.strokes_layer.crop((tile_left, tile_top, tile_right, tile_bottom))
+                key = (tile_x, tile_y)
+                existing = self.stroke_tiles.get(key)
+                if existing is None:
+                    photo = ImageTk.PhotoImage(tile)
+                    item = self.canvas.create_image(
+                        tile_left, tile_top, image=photo, anchor="nw", tags=("stroke-layer",)
+                    )
+                    self.stroke_tiles[key] = (photo, item)
+                else:
+                    existing[0].paste(tile)
 
     def _denormalise(self, point: tuple[float, float]) -> tuple[float, float]:
         width, height, pad_x, pad_y = self._canvas_size()
@@ -945,147 +1121,119 @@ class VisionPaintWindow(ctk.CTk):
             pad_y + point[1] * (height - 2 * pad_y),
         )
 
-    def _draw_dot(self, stroke: Stroke, x: float, y: float) -> None:
-        half = stroke.width / 2
-        color = BOARD_BACKGROUND if stroke.erase else stroke.color
-        self.canvas.create_oval(
-            x - half,
-            y - half,
-            x + half,
-            y + half,
-            fill=color,
-            outline=color,
-            tags=("stroke",),
-        )
-
-    def _draw_segment(
-        self, stroke: Stroke, x0: float, y0: float, x1: float, y1: float
-    ) -> None:
-        color = BOARD_BACKGROUND if stroke.erase else stroke.color
-        self.canvas.create_line(
-            x0,
-            y0,
-            x1,
-            y1,
-            fill=color,
-            width=stroke.width,
-            capstyle=tk.ROUND,
-            joinstyle=tk.ROUND,
-            smooth=True,
-            splinesteps=18,
-            tags=("stroke",),
-        )
-
     def _draw_board(self) -> None:
         if not hasattr(self, "canvas"):
             return
         self.canvas.delete("all")
+        self.camera_canvas_item = None
+        self.hand_cursor_items = None
+        width = max(1, self.canvas.winfo_width())
+        height = max(1, self.canvas.winfo_height())
+        if self.camera_canvas_photo is not None:
+            self.camera_canvas_item = self.canvas.create_image(
+                0, 0, image=self.camera_canvas_photo, anchor="nw", tags=("camera-feed",)
+            )
+        layer = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+        self.strokes_layer = layer
+        draw = ImageDraw.Draw(layer)
         for stroke in self.strokes:
             if not stroke.points:
                 continue
-            points = [self._denormalise(p) for p in stroke.points]
+            points = [self._denormalise(point) for point in stroke.points]
+            fill = (
+                (0, 0, 0, 0)
+                if stroke.erase
+                else tuple(int(stroke.color[i : i + 2], 16) for i in (1, 3, 5)) + (255,)
+            )
+            radius = stroke.width / 2
             if len(points) == 1:
-                self._draw_dot(stroke, *points[0])
+                x, y = points[0]
+                draw.ellipse((x - radius, y - radius, x + radius, y + radius), fill=fill)
             else:
-                color = BOARD_BACKGROUND if stroke.erase else stroke.color
-                self.canvas.create_line(
-                    *[coord for point in points for coord in point],
-                    fill=color,
-                    width=stroke.width,
-                    capstyle=tk.ROUND,
-                    joinstyle=tk.ROUND,
-                    smooth=True,
-                    splinesteps=18,
-                    tags=("stroke",),
+                draw.line(points, fill=fill, width=stroke.width, joint="curve")
+                for x, y in (points[0], points[-1]):
+                    draw.ellipse((x - radius, y - radius, x + radius, y + radius), fill=fill)
+        tile_size = self.stroke_tile_size
+        self.stroke_tiles.clear()
+        for tile_top in range(0, height, tile_size):
+            for tile_left in range(0, width, tile_size):
+                tile_right = min(tile_left + tile_size, width)
+                tile_bottom = min(tile_top + tile_size, height)
+                tile = layer.crop((tile_left, tile_top, tile_right, tile_bottom))
+                if tile.getchannel("A").getbbox() is None:
+                    continue
+                photo = ImageTk.PhotoImage(tile)
+                item = self.canvas.create_image(
+                    tile_left, tile_top, image=photo, anchor="nw", tags=("stroke-layer",)
                 )
+                self.stroke_tiles[(tile_left // tile_size, tile_top // tile_size)] = (photo, item)
         self._draw_hand_cursor()
 
     def _draw_hand_cursor(self) -> None:
         if not hasattr(self, "canvas"):
             return
-        self.canvas.delete("hand-cursor")
         if self.hand_cursor is None:
+            if self.hand_cursor_items is not None:
+                for item in self.hand_cursor_items:
+                    self.canvas.delete(item)
+                self.hand_cursor_items = None
             return
         x, y, erase = self.hand_cursor
-        radius = max(
-            7, (max(10, self.current_width + 10) if erase else self.current_width) / 2
-        )
-        if erase:
-            self.canvas.create_oval(
-                x - radius,
-                y - radius,
-                x + radius,
-                y + radius,
-                outline="#0A0F16",
-                width=5,
-                tags=("hand-cursor",),
-            )
-            self.canvas.create_oval(
-                x - radius,
-                y - radius,
-                x + radius,
-                y + radius,
-                outline="#F2C879",
-                width=2,
-                dash=(4, 3),
-                tags=("hand-cursor",),
-            )
+        radius = max(7, (self.current_eraser_width if erase else self.current_width) / 2)
+        bounds = (x - radius, y - radius, x + radius, y + radius)
+        if self.hand_cursor_items is None:
+            outer = self.canvas.create_oval(*bounds, tags=("hand-cursor",))
+            inner = self.canvas.create_oval(*bounds, tags=("hand-cursor",))
+            self.hand_cursor_items = (outer, inner)
         else:
-            self.canvas.create_oval(
-                x - radius,
-                y - radius,
-                x + radius,
-                y + radius,
-                fill=self.current_color,
-                outline="#0A0F16",
-                width=4,
-                tags=("hand-cursor",),
-            )
-            self.canvas.create_oval(
-                x - radius,
-                y - radius,
-                x + radius,
-                y + radius,
-                outline="#F1F4F9",
-                width=2,
-                tags=("hand-cursor",),
-            )
+            outer, inner = self.hand_cursor_items
+            self.canvas.coords(outer, *bounds)
+            self.canvas.coords(inner, *bounds)
+        outer, inner = self.hand_cursor_items
+        if erase:
+            self.canvas.itemconfigure(outer, fill="", outline="#0A0F16", width=5)
+            self.canvas.itemconfigure(inner, fill="", outline="#F2C879", width=2, dash=(4, 3))
+        else:
+            self.canvas.itemconfigure(outer, fill=self.current_color, outline="#0A0F16", width=4)
+            self.canvas.itemconfigure(inner, fill="", outline="#F1F4F9", width=2, dash=())
 
-    # ================================================================
-    #  Мышь
-    # ================================================================
     def _mouse_start(self, event: tk.Event) -> None:
         self.mouse_drawing = True
-        self.active_stroke = Stroke([], self.current_color, self.current_width)
-        self.strokes.append(self.active_stroke)
-        self._append_point(self.active_stroke, event.x, event.y)
+        self.mouse_stroke = Stroke([], self.current_color, self.current_width)
+        self.strokes.append(self.mouse_stroke)
+        self._append_point(self.mouse_stroke, event.x, event.y)
 
     def _mouse_move(self, event: tk.Event) -> None:
-        if self.mouse_drawing and self.active_stroke:
-            self._append_point(self.active_stroke, event.x, event.y)
+        if self.mouse_drawing and self.mouse_stroke is not None:
+            self._append_point(self.mouse_stroke, event.x, event.y)
 
     def _mouse_stop(self, _event: tk.Event) -> None:
         self.mouse_drawing = False
-        self.active_stroke = None
+        self.mouse_stroke = None
 
     # ================================================================
     #  Оценка
     # ================================================================
     def _render_strokes_mask(self, width: int = 512, height: int = 384) -> VectorMask:
         image = np.zeros((height, width), dtype=np.uint8)
+        _, _, pad_x, pad_y = self._canvas_size()
+        usable_width = max(1, self.canvas.winfo_width() - 2 * pad_x)
+        usable_height = max(1, self.canvas.winfo_height() - 2 * pad_y)
+        vertical_scale = usable_height / usable_width
         for stroke in self.strokes:
             if not stroke.points:
                 continue
             coordinates = np.array(
                 [
-                    [round(x * (width - 1)), round(y * (height - 1))]
+                    [
+                        round(x * (width - 1)),
+                        round((0.5 + (y - 0.5) * vertical_scale) * (height - 1)),
+                    ]
                     for x, y in stroke.points
                 ],
                 dtype=np.int32,
             )
-            pen_width = max(
-                5, round(stroke.width * width / max(1, self.canvas.winfo_width()))
-            )
+            pen_width = max(8, round(stroke.width * width / usable_width * 1.5))
             color = 0 if stroke.erase else 255
             if len(coordinates) == 1:
                 cv2.circle(
@@ -1107,7 +1255,9 @@ class VisionPaintWindow(ctk.CTk):
                 text="Включите игровой режим для проверки", text_color="#E6AD57"
             )
             return
-        if not self.strokes or not any(s.points and not s.erase for s in self.strokes):
+        if not self.strokes or not any(
+            s.points and not s.erase for s in self.strokes
+        ):
             self.status_label.configure(
                 text="Сначала нарисуйте что-нибудь на холсте", text_color="#FF9587"
             )
@@ -1115,18 +1265,29 @@ class VisionPaintWindow(ctk.CTk):
         if self.current_template is None:
             return
 
-        drawing = self._render_strokes_mask()
+        drawing_raw = self._render_strokes_mask()
         target = self.current_template.rasterize()
-        tolerant_iou, tolerant_dice = drawing.tolerant_scores(target, tolerance=14)
-        score = (tolerant_iou + tolerant_dice) / 2
+
+        if drawing_raw.data.shape != target.data.shape:
+            resized = cv2.resize(
+                drawing_raw.data.astype(np.uint8),
+                (target.data.shape[1], target.data.shape[0]),
+                interpolation=cv2.INTER_NEAREST,
+            )
+            drawing_raw = VectorMask(resized > 0)
+
+        drawing = _align_to_template(drawing_raw, target)
+        chamfer = _chamfer_score(drawing, target, max_dist=40.0)
+        tolerant_iou, tolerant_dice = drawing.tolerant_scores(target, tolerance=24)
+        score = 0.6 * chamfer + 0.4 * tolerant_dice
+
         strict_iou = drawing.iou(target)
         strict_dice = drawing.dice(target)
         self.current_score = (score, strict_iou, strict_dice)
 
         self.status_label.configure(
-            text=f"Совпадение {score * 100:.0f}%  IoU {strict_iou * 100:.0f}%  "
-            f"Dice {strict_dice * 100:.0f}%",
-            text_color="#72D3A5" if score >= 0.55 else "#98B7F5",
+            text=f"Совпадение {score * 100:.0f}%",
+            text_color="#72D3A5" if score >= 0.65 else "#98B7F5",
         )
         self.total_evaluations += 1
         self.best_score = max(self.best_score, score * 100)
@@ -1150,7 +1311,7 @@ class VisionPaintWindow(ctk.CTk):
         )
 
     # ================================================================
-    #  Действия с холстом
+    #  Действия
     # ================================================================
     def _undo(self) -> None:
         if self.strokes:

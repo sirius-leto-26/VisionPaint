@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = "==3.12.*"
 resolution-markers = [
     "sys_platform == 'darwin'",
@@ -435,6 +435,14 @@ wheels = [
 ]
 
 [[package]]
+name = "tkextrafont"
+version = "0.6.3"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/da/49/adce1a55d987f8348094496e18235980abf7655c1f5d6916af98e54273f3/tkextrafont-0.6.3-py3-none-win_amd64.whl", hash = "sha256:f139af112a941058aea9c5c57f886d7e0120d4654f79c162be24dea1ea545659", size = 47775, upload-time = "2021-08-02T14:08:19.948Z" },
+]
+
+[[package]]
 name = "tzdata"
 version = "2026.6"
 source = { registry = "https://pypi.org/simple" }
@@ -454,6 +462,7 @@ dependencies = [
     { name = "numpy" },
     { name = "opencv-contrib-python" },
     { name = "pillow" },
+    { name = "tkextrafont" },
 ]
 
 [package.metadata]
@@ -464,4 +473,5 @@ requires-dist = [
     { name = "numpy", specifier = ">=1.26,<2" },
     { name = "opencv-contrib-python", specifier = ">=4.10,<5" },
     { name = "pillow", specifier = ">=10.4,<13" },
+    { name = "tkextrafont", specifier = ">=0.6.3" },
 ]

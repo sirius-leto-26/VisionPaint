@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import math
 import queue
 import threading
 import time
+from collections import deque
 from dataclasses import dataclass
 
 import cv2
@@ -21,19 +23,15 @@ class HandFrame:
 
 
 class HandTracker:
-    def __init__(
-        self,
-        camera_index: int = 0,
-        width: int = 640,
-        height: int = 480,
-        preferred_hand: str = "Любая",
-    ) -> None:
+    def __init__(self, camera_index: int = 0, width: int = 480, height: int = 360, preferred_hand: str = "Любая") -> None:
         self.camera_index = camera_index
         self.width = width
         self.height = height
         self.preferred_hand = preferred_hand
         self.hand_lock = threading.Lock()
         self.frames: queue.Queue[HandFrame] = queue.Queue(maxsize=1)
+        self.sample_lock = threading.Lock()
+        self.samples: deque[tuple[tuple[float, float] | None, Gesture]] = deque()
         self.stop_event = threading.Event()
         self.thread: threading.Thread | None = None
         self.error: str | None = None
@@ -43,9 +41,7 @@ class HandTracker:
             return
         self.stop_event.clear()
         self.error = None
-        self.thread = threading.Thread(
-            target=self._run, name="visionpaint-camera", daemon=True
-        )
+        self.thread = threading.Thread(target=self._run, name="visionpaint-camera", daemon=True)
         self.thread.start()
 
     def stop(self) -> None:
@@ -58,6 +54,8 @@ class HandTracker:
                 self.frames.get_nowait()
             except queue.Empty:
                 break
+        with self.sample_lock:
+            self.samples.clear()
 
     def set_preferred_hand(self, preferred_hand: str) -> None:
         with self.hand_lock:
@@ -71,7 +69,15 @@ class HandTracker:
             except queue.Empty:
                 return newest
 
+    def read_samples(self) -> list[tuple[tuple[float, float] | None, Gesture]]:
+        with self.sample_lock:
+            samples = list(self.samples)
+            self.samples.clear()
+        return samples
+
     def _publish(self, frame: HandFrame) -> None:
+        with self.sample_lock:
+            self.samples.append((frame.pointer, frame.gesture))
         try:
             self.frames.put_nowait(frame)
         except queue.Full:
@@ -96,30 +102,31 @@ class HandTracker:
                 return
             detector = GestureDetector()
             mp_hands = mp.solutions.hands
-            mp_draw = mp.solutions.drawing_utils
             hands = mp_hands.Hands(
                 static_image_mode=False,
-                max_num_hands=2,
+                max_num_hands=1,
                 model_complexity=0,
                 min_detection_confidence=0.62,
                 min_tracking_confidence=0.58,
             )
             previous = time.perf_counter()
             smoothed: tuple[float, float] | None = None
+            landmark_history: deque[np.ndarray] = deque(maxlen=3)
+            pointer_history: deque[tuple[float, float]] = deque(maxlen=3)
+            hand_connections = tuple(mp_hands.HAND_CONNECTIONS)
             while not self.stop_event.is_set():
                 ok, image = capture.read()
                 if not ok:
                     time.sleep(0.02)
                     continue
                 image = cv2.flip(image, 1)
-                image = cv2.resize(
-                    image, (self.width, self.height), interpolation=cv2.INTER_AREA
-                )
+                image = cv2.resize(image, (self.width, self.height), interpolation=cv2.INTER_AREA)
                 rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
                 result = hands.process(rgb)
                 pointer = None
                 gesture = Gesture.NONE
                 landmarks = None
+                landmark_points = None
                 with self.hand_lock:
                     preferred_hand = self.preferred_hand
                 if result.multi_hand_landmarks:
@@ -127,51 +134,44 @@ class HandTracker:
                     selected = 0
                     if preferred_hand != "Любая":
                         desired = "Right" if preferred_hand == "Правая" else "Left"
-                        selected = next(
-                            (
-                                index
-                                for index, item in enumerate(labels)
-                                if item.classification[0].label == desired
-                            ),
-                            -1,
-                        )
-                    for hand_landmarks in result.multi_hand_landmarks:
-                        mp_draw.draw_landmarks(
-                            image, hand_landmarks, mp_hands.HAND_CONNECTIONS
-                        )
+                        selected = next((index for index, item in enumerate(labels) if item.classification[0].label == desired), -1)
                     if selected >= 0:
                         landmarks = result.multi_hand_landmarks[selected]
                 if landmarks is not None:
-                    coords = [
-                        (point.x, point.y, point.z) for point in landmarks.landmark
-                    ]
-                    pointer = (coords[8][0], coords[8][1])
+                    raw_coords = np.asarray([(point.x, point.y, point.z) for point in landmarks.landmark], dtype=np.float32)
+                    landmark_history.append(raw_coords)
+                    coords = np.median(np.stack(tuple(landmark_history)), axis=0).tolist()
+                    pointer_history.append((coords[9][0], coords[9][1]))
+                    pointer = (float(np.median([point[0] for point in pointer_history])), float(np.median([point[1] for point in pointer_history])))
                     if smoothed is None:
                         smoothed = pointer
                     else:
-                        smoothed = (
-                            0.32 * pointer[0] + 0.68 * smoothed[0],
-                            0.32 * pointer[1] + 0.68 * smoothed[1],
-                        )
+                        movement = math.dist(pointer, smoothed)
+                        alpha = min(0.85, max(0.35, 0.35 + movement * 2.8))
+                        smoothed = (alpha * pointer[0] + (1 - alpha) * smoothed[0], alpha * pointer[1] + (1 - alpha) * smoothed[1])
                     pointer = smoothed
                     gesture = detector.classify(coords)
-                    px = int(pointer[0] * self.width)
-                    py = int(pointer[1] * self.height)
-                    cv2.circle(image, (px, py), 9, (50, 220, 255), -1, cv2.LINE_AA)
+                    landmark_points = tuple((float(point[0]), float(point[1])) for point in coords)
                 else:
                     smoothed = None
-                    detector.positions.clear()
+                    landmark_history.clear()
+                    pointer_history.clear()
+                    detector.reset()
+                cv2.GaussianBlur(image, (0, 0), 8.0, dst=image)
+                cv2.convertScaleAbs(image, alpha=0.92, beta=14, dst=image)
+                if landmark_points is not None:
+                    points = [(round(x * (self.width - 1)), round(y * (self.height - 1))) for x, y in landmark_points]
+                    for start, end in hand_connections:
+                        cv2.line(image, points[start], points[end], (48, 61, 70), 3, cv2.LINE_AA)
+                        cv2.line(image, points[start], points[end], (170, 194, 198), 1, cv2.LINE_AA)
+                    for index, point in enumerate(points):
+                        radius = 3 if index in (4, 8, 9, 12, 16, 20) else 2
+                        cv2.circle(image, point, radius + 1, (42, 55, 62), -1, cv2.LINE_AA)
+                        cv2.circle(image, point, radius, (112, 177, 174), -1, cv2.LINE_AA)
                 current = time.perf_counter()
                 elapsed = max(current - previous, 1e-6)
                 previous = current
-                self._publish(
-                    HandFrame(
-                        cv2.cvtColor(image, cv2.COLOR_BGR2RGB),
-                        pointer,
-                        gesture,
-                        1.0 / elapsed,
-                    )
-                )
+                self._publish(HandFrame(cv2.cvtColor(image, cv2.COLOR_BGR2RGB), pointer, gesture, 1.0 / elapsed))
         except Exception as error:
             self.error = f"Ошибка трекера: {error}"
         finally:

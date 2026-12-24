@@ -6,12 +6,25 @@ from collections.abc import Callable
 
 import customtkinter as ctk
 
-BG_COLOR = "#0D1118"
-TAB_BG = "#1E2633"
-TAB_HOVER = "#2A374A"
-TAB_ACTIVE = "#6C8CE8"
-TAB_TEXT = "#F1F4F9"
-GROUP_TITLE_COLOR = "#A4B0C1"
+# ---------- палитра (согласована с window) ----------
+BG_COLOR = "#000000"          # фон ленты
+TAB_BG = "#0B0E12"            # неактивная вкладка / панель
+TAB_HOVER = "#151B22"         # наведение на вкладку / кнопку
+TAB_ACTIVE = "#0047AB"        # активная вкладка — кобальт
+TAB_TEXT = "#FFFFFF"          # текст вкладок
+GROUP_TITLE_COLOR = "#A8B0BA" # подписи групп
+
+BTN_BG = "#0B0E12"            # фон кнопок
+BTN_HOVER = "#151B22"         # наведение кнопок
+BTN_TEXT = "#FFFFFF"          # текст кнопок
+BTN_BORDER = "#0A3A80"        # рамка кнопок (приглушённый кобальт)
+
+DROPDOWN_BG = "#0B0E12"       # фон выпадающего списка
+DROPDOWN_HOVER = "#151B22"    # наведение выпадающего списка
+DROPDOWN_TEXT = "#FFFFFF"     # текст выпадающего списка
+DROPDOWN_BORDER = "#0A3A80"   # рамка выпадающего списка
+DROPDOWN_BTN = "#0A3A80"      # кнопка-стрелка выпадающего списка
+DROPDOWN_BTN_HOVER = "#0047AB"# кнопка-стрелка при наведении
 
 BTN_HEIGHT = 32
 FOCUS_BORDER = 2
@@ -93,6 +106,11 @@ class RibbonGroup(ctk.CTkFrame):
             height=height,
             corner_radius=6,
             font=ctk.CTkFont(size=11),
+            fg_color=BTN_BG,
+            hover_color=BTN_HOVER,
+            text_color=BTN_TEXT,
+            border_width=1,
+            border_color=BTN_BORDER,
             **kwargs,
         )
         btn.configure(command=command)
@@ -132,8 +150,15 @@ class RibbonGroup(ctk.CTkFrame):
                     height=height,
                     font=ctk.CTkFont(size=11),
                     corner_radius=6,
-                    border_width=0,
-                    border_color=FOCUS_COLOR,
+                    border_width=1,
+                    border_color=DROPDOWN_BORDER,
+                    fg_color=DROPDOWN_BG,
+                    button_color=DROPDOWN_BTN,
+                    button_hover_color=DROPDOWN_BTN_HOVER,
+                    text_color=DROPDOWN_TEXT,
+                    dropdown_fg_color=DROPDOWN_BG,
+                    dropdown_hover_color=DROPDOWN_HOVER,
+                    dropdown_text_color=DROPDOWN_TEXT,
                     state="normal",
                 )
             except TypeError:
@@ -146,8 +171,15 @@ class RibbonGroup(ctk.CTkFrame):
                     height=height,
                     font=ctk.CTkFont(size=11),
                     corner_radius=6,
-                    border_width=0,
-                    border_color=FOCUS_COLOR,
+                    border_width=1,
+                    border_color=DROPDOWN_BORDER,
+                    fg_color=DROPDOWN_BG,
+                    button_color=DROPDOWN_BTN,
+                    button_hover_color=DROPDOWN_BTN_HOVER,
+                    text_color=DROPDOWN_TEXT,
+                    dropdown_fg_color=DROPDOWN_BG,
+                    dropdown_hover_color=DROPDOWN_HOVER,
+                    dropdown_text_color=DROPDOWN_TEXT,
                 )
         else:
             widget = ctk.CTkOptionMenu(
@@ -158,6 +190,13 @@ class RibbonGroup(ctk.CTkFrame):
                 height=height,
                 font=ctk.CTkFont(size=11),
                 corner_radius=6,
+                fg_color=DROPDOWN_BG,
+                button_color=DROPDOWN_BTN,
+                button_hover_color=DROPDOWN_BTN_HOVER,
+                text_color=DROPDOWN_TEXT,
+                dropdown_fg_color=DROPDOWN_BG,
+                dropdown_hover_color=DROPDOWN_HOVER,
+                dropdown_text_color=DROPDOWN_TEXT,
             )
 
         widget.pack(side="left", padx=4, pady=(4, 0), anchor="n")
@@ -284,11 +323,11 @@ class RibbonUI(ctk.CTkFrame):
             text=name,
             width=96,
             height=28,
-            font=("Segoe UI", 11, "bold"),
             fg_color=TAB_BG,
             hover_color=TAB_HOVER,
             text_color=TAB_TEXT,
             corner_radius=6,
+            border_width=0,
             command=lambda n=name: self.select(n),
         )
         btn.pack(side="left", padx=(0, 6))
