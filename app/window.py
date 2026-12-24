@@ -538,14 +538,7 @@ class VisionPaintWindow(ctk.CTk):
         self.board_panel.configure(border_color=border)
         canvas_width = max(1, self.canvas.winfo_width())
         canvas_height = max(1, self.canvas.winfo_height())
-        camera_image = Image.fromarray(packet.image)
-        source_width, source_height = camera_image.size
-        crop_left = round(source_width * 0.20)
-        crop_right = round(source_width * 0.80)
-        crop_top = round(source_height * 0.08)
-        crop_bottom = round(source_height * 0.92)
-        camera_image = camera_image.crop((crop_left, crop_top, crop_right, crop_bottom))
-        camera_image = camera_image.resize((canvas_width, canvas_height), Image.Resampling.BILINEAR)
+        camera_image = Image.fromarray(packet.image).resize((canvas_width, canvas_height), Image.Resampling.BILINEAR)
         if self.camera_canvas_photo is None or self.camera_canvas_photo.width() != canvas_width or self.camera_canvas_photo.height() != canvas_height:
             self.camera_canvas_photo = ImageTk.PhotoImage(camera_image)
         else:
@@ -571,8 +564,8 @@ class VisionPaintWindow(ctk.CTk):
 
     def _from_camera(self, point: tuple[float, float]) -> tuple[float, float]:
         width, height, pad_x, pad_y = self._canvas_size()
-        x = max(0.0, min(1.0, (point[0] - 0.20) / 0.60))
-        y = max(0.0, min(1.0, (point[1] - 0.08) / 0.84))
+        x = max(0.0, min(1.0, point[0]))
+        y = max(0.0, min(1.0, point[1]))
         return (pad_x + x * (width - 2 * pad_x), pad_y + y * (height - 2 * pad_y))
 
     def _normalise(self, x: float, y: float) -> tuple[float, float]:
