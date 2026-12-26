@@ -341,6 +341,12 @@ class VisionPaintWindow(ctk.CTkToplevel):
     def _layout_workspace(self) -> None:
         if not hasattr(self, "workspace") or not self.workspace.winfo_exists():
             return
+        if self.game_mode:
+            self.body.grid_configure(padx=22, pady=20)
+            self.workspace.grid_configure(padx=(0, 16))
+        else:
+            self.body.grid_configure(padx=0, pady=0)
+            self.workspace.grid_configure(padx=0)
         width = max(1, self.workspace.winfo_width())
         height = max(1, self.workspace.winfo_height())
         if self.game_mode:
@@ -361,10 +367,8 @@ class VisionPaintWindow(ctk.CTkToplevel):
             self.preview_canvas.pack_configure(padx=12, pady=12)
         else:
             ratio = self.camera_aspect_ratio or (4 / 3)
-            frame_width = min(width, round(height * ratio))
-            frame_height = min(height, round(width / ratio))
-            frame_width = max(1, frame_width)
-            frame_height = max(1, frame_height)
+            frame_width = max(1, round(height * ratio))
+            frame_height = height
             self.board_panel.grid_rowconfigure(0, weight=1)
             self.board_panel.grid_rowconfigure(1, weight=0)
             self.board_header.grid_remove()
