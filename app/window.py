@@ -342,8 +342,11 @@ class VisionPaintWindow(ctk.CTkToplevel):
         width = max(1, self.workspace.winfo_width())
         height = max(1, self.workspace.winfo_height())
         if self.game_mode:
-            camera_width = max(220, min(width // 3, round(height * (self.camera_aspect_ratio or 4 / 3))))
-            self.camera_panel.place(x=0, y=0, width=camera_width, height=height)
+            ratio = self.camera_aspect_ratio or (4 / 3)
+            camera_height = min(height, (width * 0.4) / ratio)
+            camera_width = max(1, round(camera_height * ratio))
+            camera_height = max(1, round(camera_height))
+            self.camera_panel.place(x=0, y=(height - camera_height) // 2, width=camera_width, height=camera_height)
             self.board_panel.place(x=camera_width + 12, y=0, width=max(1, width - camera_width - 12), height=height)
             self.preview_canvas.configure(background=BOARD_BACKGROUND)
             self.preview_canvas.pack_configure(padx=12, pady=12)
@@ -662,7 +665,7 @@ class VisionPaintWindow(ctk.CTkToplevel):
     def _update_preview(self, packet: HandFrame) -> None:
         active = packet.gesture in (Gesture.DRAW, Gesture.MOVE, Gesture.ERASE)
         border = "#39C978" if active else "#E45B5B"
-        self.camera_panel.configure(border_color=border)
+        (self.camera_panel if self.game_mode else self.board_panel).configure(border_color=border)
         source_image = Image.fromarray(packet.image)
         source_width, source_height = source_image.size
         new_ratio = source_width / max(1, source_height)
