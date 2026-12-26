@@ -651,8 +651,7 @@ class VisionPaintWindow(ctk.CTkToplevel):
             return
         self.settings["camera_key"] = self.selected_camera.identity
         self._save_settings()
-        if self.camera is not None:
-            self._restart_camera()
+        self._restart_camera()
 
     def _change_hand(self, value: str) -> None:
         self.settings["hand"] = value
