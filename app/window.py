@@ -277,7 +277,7 @@ class VisionPaintWindow(ctk.CTkToplevel):
         self.canvas.bind("<Button-1>", self._mouse_start)
         self.canvas.bind("<B1-Motion>", self._mouse_move)
         self.canvas.bind("<ButtonRelease-1>", self._mouse_stop)
-        self.right = ctk.CTkFrame(body, width=270, fg_color=PANEL_BACKGROUND, corner_radius=18, border_width=1, border_color=BORDER_COLOR)
+        self.right = ctk.CTkFrame(body, width=320, fg_color=PANEL_BACKGROUND, corner_radius=18, border_width=1, border_color=BORDER_COLOR)
         if self.game_mode:
             self.right.grid(row=0, column=1, sticky="nsew")
         self.right.grid_propagate(False)
@@ -324,6 +324,8 @@ class VisionPaintWindow(ctk.CTkToplevel):
     def _build_controls(self) -> None:
         self.mode_var=ctk.StringVar(value=self.settings.get("mode","Свободный рисунок"))
         self.game_mode=self.mode_var.get()=="Игровой режим"
+        self.body.grid_columnconfigure(0, weight=0 if self.game_mode else 1, minsize=0)
+        self.body.grid_columnconfigure(1, weight=1 if self.game_mode else 0, minsize=320 if self.game_mode else 0)
 
     def _build_camera_selector(self, parent: ctk.CTkFrame) -> None:
         camera_box = ctk.CTkFrame(parent, fg_color="transparent")
@@ -345,31 +347,31 @@ class VisionPaintWindow(ctk.CTkToplevel):
             return
         self.body.grid_configure(padx=0, pady=0)
         self.workspace.grid_configure(padx=0)
-        width = max(1, self.workspace.winfo_width())
+        width = max(1, self.body.winfo_width())
         height = max(1, self.workspace.winfo_height())
+        ratio = self.camera_aspect_ratio or (4 / 3)
+        video_height = max(1, height - 30)
+        frame_width = max(31, round(video_height * ratio) + 30)
         if self.game_mode:
-            ratio = self.camera_aspect_ratio or (4 / 3)
-            video_height = max(1, height - 30)
-            frame_width = max(31, round(video_height * ratio) + 30)
+            frame_width = min(frame_width, max(31, width - 320))
+            self.body.grid_columnconfigure(0, weight=0, minsize=frame_width)
+            self.body.grid_columnconfigure(1, weight=1, minsize=320)
             self.board_panel.grid_rowconfigure(0, weight=1)
             self.board_panel.grid_rowconfigure(1, weight=0)
             self.board_header.grid_remove()
             self.canvas.grid_configure(row=0, column=0, sticky="nsew", padx=12, pady=12)
             self.board_panel.configure(width=frame_width, height=height)
-            self.board_panel.place(x=0, y=0, relheight=1)
-            self.board_panel.update_idletasks()
+            self.board_panel.place(x=0, y=0, relwidth=1, relheight=1)
             self.camera_panel.place_forget()
         else:
-            ratio = self.camera_aspect_ratio or (4 / 3)
-            video_height = max(1, height - 30)
-            frame_width = max(31, round(video_height * ratio) + 30)
+            self.body.grid_columnconfigure(0, weight=1, minsize=0)
+            self.body.grid_columnconfigure(1, weight=0, minsize=0)
             self.board_panel.grid_rowconfigure(0, weight=1)
             self.board_panel.grid_rowconfigure(1, weight=0)
             self.board_header.grid_remove()
             self.canvas.grid_configure(row=0, column=0, sticky="nsew", padx=12, pady=12)
             self.board_panel.configure(width=frame_width, height=height)
             self.board_panel.place(relx=0.5, rely=0, relheight=1, anchor="n")
-            self.board_panel.update_idletasks()
             self.camera_panel.place_forget()
         self._draw_board()
 
@@ -478,7 +480,7 @@ class VisionPaintWindow(ctk.CTkToplevel):
         self.challenge_hint = ctk.CTkLabel(parent, text="Выберите фигуру и попробуйте её нарисовать", font=ctk.CTkFont(size=11), text_color=SECONDARY_TEXT, wraplength=225, justify="left")
         self.challenge_hint.pack(anchor="w", padx=20, pady=(0, 11))
         self.template_preview = tk.Canvas(parent, width=226, height=170, background="#101722", highlightthickness=0)
-        self.template_preview.pack(fill="x", padx=18, pady=(0, 12))
+        self.template_preview.pack(fill="both", expand=True, padx=18, pady=(0, 12))
         self.template_preview.bind("<Configure>", lambda _event: self._draw_template_preview(self.current_template))
         self.score_value = ctk.CTkLabel(parent, text="Оценка появится после проверки", font=ctk.CTkFont(size=12), text_color=SECONDARY_TEXT, wraplength=220, justify="left")
         self.score_value.pack(anchor="w", padx=18, pady=(1, 4))
@@ -519,13 +521,15 @@ class VisionPaintWindow(ctk.CTkToplevel):
         self.preview_canvas.delete("camera-feed")
         self.camera_canvas_item = None
         if self.game_mode:
-            self.body.grid_columnconfigure(1, minsize=270)
+            self.body.grid_columnconfigure(0, weight=0, minsize=0)
+            self.body.grid_columnconfigure(1, weight=1, minsize=320)
             self.right.grid(row=0, column=1, sticky="nsew")
             self.training_panel.pack(fill="both", expand=True)
         else:
             self.training_panel.pack_forget()
             self.right.grid_remove()
-            self.body.grid_columnconfigure(1, minsize=0)
+            self.body.grid_columnconfigure(0, weight=1, minsize=0)
+            self.body.grid_columnconfigure(1, weight=0, minsize=0)
         self._layout_workspace()
         self.current_score = None
         self._refresh_challenge()
@@ -690,11 +694,11 @@ class VisionPaintWindow(ctk.CTkToplevel):
         target = self.canvas
         canvas_width = max(1, target.winfo_width())
         canvas_height = max(1, target.winfo_height())
-        scale = canvas_height / source_height
+        scale = min(canvas_width / source_width, canvas_height / source_height)
         image_width = max(1, round(source_width * scale))
-        image_height = canvas_height
+        image_height = max(1, round(source_height * scale))
         pad_x = (canvas_width - image_width) // 2
-        pad_y = 0
+        pad_y = (canvas_height - image_height) // 2
         camera_image = source_image.resize((image_width, image_height), Image.Resampling.BILINEAR)
         if self.camera_canvas_photo is None or self.camera_canvas_photo.width() != image_width or self.camera_canvas_photo.height() != image_height:
             self.camera_canvas_photo = ImageTk.PhotoImage(camera_image)
@@ -830,14 +834,15 @@ class VisionPaintWindow(ctk.CTkToplevel):
         if not hasattr(self, "canvas"):
             return
         self.canvas.delete("all")
-        if not self.game_mode:
-            self.camera_canvas_item = None
+        self.camera_canvas_item = None
         self.hand_cursor_items = None
         width = max(1, self.canvas.winfo_width())
         height = max(1, self.canvas.winfo_height())
-        if self.camera_canvas_photo is not None and not self.game_mode:
-            _, _, pad_x, pad_y = self._canvas_size()
+        if self.camera_canvas_photo is not None:
+            pad_x = max(0, (width - self.camera_canvas_photo.width()) // 2)
+            pad_y = max(0, (height - self.camera_canvas_photo.height()) // 2)
             self.camera_canvas_item = self.canvas.create_image(pad_x, pad_y, image=self.camera_canvas_photo, anchor="nw", tags=("camera-feed",))
+            self.canvas.tag_lower(self.camera_canvas_item)
         layer = Image.new("RGBA", (width, height), (0, 0, 0, 0))
         self.strokes_layer = layer
         draw = ImageDraw.Draw(layer)
