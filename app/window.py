@@ -220,59 +220,71 @@ class VisionPaintWindow(ctk.CTkToplevel):
     def _build_ui(self) -> None:
         header = ctk.CTkFrame(self, fg_color=PANEL_BACKGROUND, corner_radius=0, height=76, border_width=1, border_color=BORDER_COLOR)
         header.grid(row=0, column=0, sticky="ew")
-        header.grid_columnconfigure(8, weight=1)
-        ctk.CTkButton(header, text="←", width=42, height=42, font=ctk.CTkFont(size=22), fg_color=CONTROL_BACKGROUND, hover_color=CONTROL_HOVER, command=self._back_to_menu).grid(row=0, column=0, padx=(14, 8), pady=12)
-        self.color_preview=ctk.CTkButton(header,text="",width=38,height=38,fg_color=self.current_color,hover_color=self.current_color,border_width=2,border_color="#F1F4F9",command=self._open_color_picker)
-        self.color_preview.grid(row=0,column=1,padx=8,pady=12)
-        ctk.CTkLabel(header,text="Цвет",font=ctk.CTkFont(size=11),text_color=SECONDARY_TEXT).grid(row=1,column=1,pady=(0,7))
-        self.width_var=ctk.StringVar(value=self._width_label(self.current_width))
-        self.width_menu=ctk.CTkOptionMenu(header,values=["Тонкая · 4 px","Обычная · 10 px","Средняя · 16 px","Жирная · 22 px","Очень жирная · 28 px"],variable=self.width_var,width=145,height=34,command=self._select_width)
-        self.width_menu.grid(row=0,column=2,padx=8,pady=12)
-        ctk.CTkLabel(header,text="Кисть",font=ctk.CTkFont(size=11),text_color=SECONDARY_TEXT).grid(row=1,column=2,pady=(0,7))
-        self.eraser_var=ctk.StringVar(value=self._eraser_label(self.current_eraser_width))
-        self.eraser_menu=ctk.CTkOptionMenu(header,values=["Тонкий · 50 px","Обычный · 80 px","Средний · 120 px","Широкий · 160 px","Очень широкий · 200 px"],variable=self.eraser_var,width=165,height=34,command=self._select_eraser_width)
-        self.eraser_menu.grid(row=0,column=3,padx=8,pady=12)
-        ctk.CTkLabel(header,text="Ластик",font=ctk.CTkFont(size=11),text_color=SECONDARY_TEXT).grid(row=1,column=3,pady=(0,7))
-        ctk.CTkFrame(header,width=1,height=42,fg_color=BORDER_COLOR).grid(row=0,column=4,padx=10)
-        ctk.CTkButton(header,text="↶",width=42,height=42,font=ctk.CTkFont(size=24),fg_color=CONTROL_BACKGROUND,hover_color=CONTROL_HOVER,command=self._undo).grid(row=0,column=5,padx=5,pady=12)
-        ctk.CTkButton(header,text="🗑",width=42,height=42,font=ctk.CTkFont(size=18),fg_color="#4A2929",hover_color="#633333",text_color="#FF8E83",command=self._clear_board).grid(row=0,column=6,padx=5,pady=12)
-        ctk.CTkButton(header,text="💾",width=42,height=42,font=ctk.CTkFont(size=18),fg_color=CONTROL_BACKGROUND,hover_color=CONTROL_HOVER,command=self._save_image).grid(row=0,column=7,padx=5,pady=12)
-        self.status_label=ctk.CTkLabel(header,text="",text_color=SECONDARY_TEXT,font=ctk.CTkFont(size=12))
-        self.status_label.grid(row=0,column=8,padx=14,sticky="e")
+        header.grid_columnconfigure(10, weight=1)
+        hand_box = ctk.CTkFrame(header, fg_color="transparent")
+        hand_box.grid(row=0, column=0, rowspan=2, padx=(14, 8), pady=5)
+        self.hand_var = ctk.StringVar(value=self.settings.get("hand", "Любая"))
+        self.hand_option = ctk.CTkOptionMenu(hand_box, values=["Любая", "Правая", "Левая"], variable=self.hand_var, width=120, height=32, command=self._change_hand)
+        self.hand_option.pack()
+        self._attach_dropdown(self.hand_option, ["Любая", "Правая", "Левая"], 144, command=self._change_hand)
+        ctk.CTkLabel(hand_box, text="Рука", font=ctk.CTkFont(size=11), text_color=SECONDARY_TEXT).pack(pady=(2, 0))
+        ctk.CTkButton(header, text="←", width=42, height=42, font=ctk.CTkFont(size=22), fg_color=CONTROL_BACKGROUND, hover_color=CONTROL_HOVER, command=self._back_to_menu).grid(row=0, column=1, padx=8, pady=12)
+        self.color_preview = ctk.CTkButton(header, text="", width=38, height=38, fg_color=self.current_color, hover_color=self.current_color, border_width=2, border_color="#F1F4F9", command=self._open_color_picker)
+        self.color_preview.grid(row=0, column=2, padx=8, pady=12)
+        ctk.CTkLabel(header, text="Цвет", font=ctk.CTkFont(size=11), text_color=SECONDARY_TEXT).grid(row=1, column=2, pady=(0, 7))
+        self.width_var = ctk.StringVar(value=self._width_label(self.current_width))
+        self.width_menu = ctk.CTkOptionMenu(header, values=["Тонкая · 4 px", "Обычная · 10 px", "Средняя · 16 px", "Жирная · 22 px", "Очень жирная · 28 px"], variable=self.width_var, width=145, height=34, command=self._select_width)
+        self.width_menu.grid(row=0, column=3, padx=8, pady=12)
+        ctk.CTkLabel(header, text="Кисть", font=ctk.CTkFont(size=11), text_color=SECONDARY_TEXT).grid(row=1, column=3, pady=(0, 7))
+        self.eraser_var = ctk.StringVar(value=self._eraser_label(self.current_eraser_width))
+        self.eraser_menu = ctk.CTkOptionMenu(header, values=["Тонкий · 50 px", "Обычный · 80 px", "Средний · 120 px", "Широкий · 160 px", "Очень широкий · 200 px"], variable=self.eraser_var, width=165, height=34, command=self._select_eraser_width)
+        self.eraser_menu.grid(row=0, column=4, padx=8, pady=12)
+        ctk.CTkLabel(header, text="Ластик", font=ctk.CTkFont(size=11), text_color=SECONDARY_TEXT).grid(row=1, column=4, pady=(0, 7))
+        ctk.CTkFrame(header, width=1, height=42, fg_color=BORDER_COLOR).grid(row=0, column=5, padx=10)
+        ctk.CTkButton(header, text="↶", width=42, height=42, font=ctk.CTkFont(size=24), fg_color=CONTROL_BACKGROUND, hover_color=CONTROL_HOVER, command=self._undo).grid(row=0, column=6, padx=5, pady=12)
+        ctk.CTkButton(header, text="🗑", width=42, height=42, font=ctk.CTkFont(size=18), fg_color="#4A2929", hover_color="#633333", text_color="#FF8E83", command=self._clear_board).grid(row=0, column=7, padx=5, pady=12)
+        ctk.CTkButton(header, text="💾", width=42, height=42, font=ctk.CTkFont(size=18), fg_color=CONTROL_BACKGROUND, hover_color=CONTROL_HOVER, command=self._save_image).grid(row=0, column=8, padx=5, pady=12)
+        self.status_label = ctk.CTkLabel(header, text="", text_color=SECONDARY_TEXT, font=ctk.CTkFont(size=12))
+        self.status_label.grid(row=0, column=9, padx=10, sticky="e")
         self._build_camera_selector(header)
-        body=ctk.CTkFrame(self,fg_color="transparent")
-        body.grid(row=1,column=0,sticky="nsew",padx=22,pady=20)
-        body.grid_rowconfigure(0,weight=1)
-        body.grid_columnconfigure(0,weight=1)
-        body.grid_columnconfigure(1,minsize=270)
-        board_panel=ctk.CTkFrame(body,fg_color=PANEL_BACKGROUND,corner_radius=18,border_width=3,border_color=BORDER_COLOR)
-        board_panel.grid(row=0,column=0,sticky="nsew",padx=(0,16))
-        self.board_panel=board_panel
-        board_panel.grid_rowconfigure(1,weight=1)
-        board_panel.grid_columnconfigure(0,weight=1)
-        board_header=ctk.CTkFrame(board_panel,fg_color="transparent")
-        board_header.grid(row=0,column=0,sticky="ew",padx=24,pady=(20,12))
-        board_header.grid_columnconfigure(0,weight=1)
-        self.board_title=ctk.CTkLabel(board_header,text="Свободный рисунок",font=ctk.CTkFont(size=19,weight="bold"),text_color=PRIMARY_TEXT)
-        self.board_title.grid(row=0,column=0,sticky="w")
-        self.template_label=ctk.CTkLabel(board_header,text="Мышь или указательный палец",font=ctk.CTkFont(size=12),text_color=SECONDARY_TEXT)
-        self.template_label.grid(row=0,column=1,sticky="e")
-        self.canvas=tk.Canvas(board_panel,background=BOARD_BACKGROUND,highlightthickness=0,cursor="crosshair",bd=0)
-        self.canvas.grid(row=1,column=0,sticky="nsew",padx=22,pady=(4,22))
-        self.canvas.bind("<Configure>",lambda _event:self._draw_board())
-        self.canvas.bind("<Button-1>",self._mouse_start)
-        self.canvas.bind("<B1-Motion>",self._mouse_move)
-        self.canvas.bind("<ButtonRelease-1>",self._mouse_stop)
-        self.right=ctk.CTkFrame(body,width=270,fg_color=PANEL_BACKGROUND,corner_radius=18,border_width=1,border_color=BORDER_COLOR)
-        self.right.grid(row=0,column=1,sticky="nsew")
+        body = ctk.CTkFrame(self, fg_color="transparent")
+        body.grid(row=1, column=0, sticky="nsew", padx=22, pady=20)
+        body.grid_rowconfigure(0, weight=1)
+        body.grid_columnconfigure(0, weight=1)
+        body.grid_columnconfigure(1, minsize=270)
+        self.workspace = ctk.CTkFrame(body, fg_color="transparent")
+        self.workspace.grid(row=0, column=0, sticky="nsew", padx=(0, 16))
+        self.workspace.bind("<Configure>", lambda _event: self.after_idle(self._layout_workspace))
+        self.camera_panel = ctk.CTkFrame(self.workspace, fg_color=PANEL_BACKGROUND, corner_radius=18, border_width=3, border_color=BORDER_COLOR)
+        self.preview_canvas = tk.Canvas(self.camera_panel, background=BOARD_BACKGROUND, highlightthickness=0, bd=0)
+        self.preview_canvas.pack(fill="both", expand=True, padx=12, pady=12)
+        self.board_panel = ctk.CTkFrame(self.workspace, fg_color=PANEL_BACKGROUND, corner_radius=18, border_width=3, border_color=BORDER_COLOR)
+        self.board_panel.grid_rowconfigure(1, weight=1)
+        self.board_panel.grid_columnconfigure(0, weight=1)
+        board_header = ctk.CTkFrame(self.board_panel, fg_color="transparent")
+        board_header.grid(row=0, column=0, sticky="ew", padx=24, pady=(20, 12))
+        board_header.grid_columnconfigure(0, weight=1)
+        self.board_title = ctk.CTkLabel(board_header, text="Свободный рисунок", font=ctk.CTkFont(size=19, weight="bold"), text_color=PRIMARY_TEXT)
+        self.board_title.grid(row=0, column=0, sticky="w")
+        self.template_label = ctk.CTkLabel(board_header, text="Мышь или указательный палец", font=ctk.CTkFont(size=12), text_color=SECONDARY_TEXT)
+        self.template_label.grid(row=0, column=1, sticky="e")
+        self.canvas = tk.Canvas(self.board_panel, background=BOARD_BACKGROUND, highlightthickness=0, cursor="crosshair", bd=0)
+        self.canvas.grid(row=1, column=0, sticky="nsew", padx=22, pady=(4, 22))
+        self.canvas.bind("<Configure>", lambda _event: self._draw_board())
+        self.canvas.bind("<Button-1>", self._mouse_start)
+        self.canvas.bind("<B1-Motion>", self._mouse_move)
+        self.canvas.bind("<ButtonRelease-1>", self._mouse_stop)
+        self.right = ctk.CTkFrame(body, width=270, fg_color=PANEL_BACKGROUND, corner_radius=18, border_width=1, border_color=BORDER_COLOR)
+        self.right.grid(row=0, column=1, sticky="nsew")
         self.right.grid_propagate(False)
         self._build_controls()
         self._build_camera_panel()
         self._refresh_cameras()
         self._build_game_panel()
-        self.bind("<Control-z>",lambda _event:self._undo())
-        self.bind("<Control-s>",lambda _event:self._save_image())
-        self.bind("<Delete>",lambda _event:self._clear_board())
+        self._layout_workspace()
+        self.bind("<Control-z>", lambda _event: self._undo())
+        self.bind("<Control-s>", lambda _event: self._save_image())
+        self.bind("<Delete>", lambda _event: self._clear_board())
 
     def _width_label(self,value:int)->str:
         return {4:"Тонкая · 4 px",10:"Обычная · 10 px",16:"Средняя · 16 px",22:"Жирная · 22 px",28:"Очень жирная · 28 px"}.get(value,"Обычная · 10 px")
@@ -311,24 +323,41 @@ class VisionPaintWindow(ctk.CTkToplevel):
 
     def _build_camera_selector(self, parent: ctk.CTkFrame) -> None:
         camera_box = ctk.CTkFrame(parent, fg_color="transparent")
-        camera_box.grid(row=0, column=9, rowspan=2, sticky="e", padx=(8, 18), pady=(7, 3))
+        camera_box.grid(row=0, column=10, rowspan=2, sticky="e", padx=(8, 18), pady=(7, 3))
         camera_row = ctk.CTkFrame(camera_box, fg_color="transparent")
-        camera_row.pack(anchor="e")
+        camera_row.pack(anchor="center")
         self.camera_var = ctk.StringVar(value="Поиск камер…")
         self.camera_option = ctk.CTkOptionMenu(camera_row, values=["Поиск камер…"], variable=self.camera_var, width=190, height=32, command=self._change_camera)
         self.camera_option.pack(side="left", padx=(0, 5))
         self.camera_dropdown = self._attach_dropdown(self.camera_option, ["Поиск камер…"], 180, width=290, command=self._change_camera)
         ctk.CTkButton(camera_row, text="↻", width=30, height=32, fg_color=CONTROL_BACKGROUND, hover_color=CONTROL_HOVER, text_color=PRIMARY_TEXT, command=self._refresh_cameras).pack(side="left")
-        ctk.CTkLabel(camera_box, text="Камера", font=ctk.CTkFont(size=11), text_color=SECONDARY_TEXT).pack(anchor="e", pady=(2, 0))
+        ctk.CTkLabel(camera_box, text="Камера", font=ctk.CTkFont(size=11), text_color=SECONDARY_TEXT).pack(anchor="center", pady=(2, 0))
 
     def _build_camera_panel(self) -> None:
-        hand_row = ctk.CTkFrame(self.right, fg_color="transparent")
-        hand_row.pack(fill="x", padx=18, pady=4)
-        ctk.CTkLabel(hand_row, text="Ведущая рука", width=75, anchor="w", font=ctk.CTkFont(size=11), text_color=SECONDARY_TEXT).pack(side="left")
-        self.hand_var = ctk.StringVar(value=self.settings.get("hand", "Любая"))
-        self.hand_option = ctk.CTkOptionMenu(hand_row, values=["Любая", "Правая", "Левая"], variable=self.hand_var, width=120, height=30, command=self._change_hand)
-        self.hand_option.pack(side="right")
-        self._attach_dropdown(self.hand_option, ["Любая", "Правая", "Левая"], 144, command=self._change_hand)
+        return
+
+    def _layout_workspace(self) -> None:
+        if not hasattr(self, "workspace") or not self.workspace.winfo_exists():
+            return
+        width = max(1, self.workspace.winfo_width())
+        height = max(1, self.workspace.winfo_height())
+        if self.game_mode:
+            camera_width = max(220, min(width // 3, round(height * (self.camera_aspect_ratio or 4 / 3))))
+            self.camera_panel.place(x=0, y=0, width=camera_width, height=height)
+            self.board_panel.place(x=camera_width + 12, y=0, width=max(1, width - camera_width - 12), height=height)
+            self.preview_canvas.configure(background=BOARD_BACKGROUND)
+            self.preview_canvas.pack_configure(padx=12, pady=12)
+        else:
+            ratio = self.camera_aspect_ratio or (4 / 3)
+            available_width = max(1, width)
+            available_height = max(1, height)
+            frame_width = min(available_width, round(available_height * ratio))
+            frame_height = min(available_height, round(frame_width / ratio))
+            frame_width = max(1, frame_width)
+            frame_height = max(1, frame_height)
+            self.board_panel.place(x=(width - frame_width) // 2, y=(height - frame_height) // 2, width=frame_width, height=frame_height)
+            self.camera_panel.place_forget()
+        self._draw_board()
 
     def _attach_dropdown(self, widget: ctk.CTkOptionMenu, values: list[str], height: int, width: int | None = None, command: Callable[[str], None] | None = None) -> CTkScrollableDropdown:
         def select(value: str) -> None:
@@ -411,6 +440,7 @@ class VisionPaintWindow(ctk.CTkToplevel):
         self.camera_canvas_photo = None
         self.camera_aspect_ratio = None
         self.camera_canvas_item = None
+        self.preview_canvas.delete("camera-feed")
         self.strokes_layer = None
         self.stroke_tiles.clear()
         if hasattr(self, "canvas"):
@@ -475,6 +505,7 @@ class VisionPaintWindow(ctk.CTkToplevel):
             self.training_panel.pack(fill="both", expand=True)
         else:
             self.training_panel.pack_forget()
+        self._layout_workspace()
         self.current_score = None
         self._refresh_challenge()
         if self.game_mode:
@@ -628,12 +659,16 @@ class VisionPaintWindow(ctk.CTkToplevel):
     def _update_preview(self, packet: HandFrame) -> None:
         active = packet.gesture in (Gesture.DRAW, Gesture.MOVE, Gesture.ERASE)
         border = "#39C978" if active else "#E45B5B"
-        self.board_panel.configure(border_color=border)
-        canvas_width = max(1, self.canvas.winfo_width())
-        canvas_height = max(1, self.canvas.winfo_height())
+        self.camera_panel.configure(border_color=border)
         source_image = Image.fromarray(packet.image)
         source_width, source_height = source_image.size
-        self.camera_aspect_ratio = source_width / max(1, source_height)
+        new_ratio = source_width / max(1, source_height)
+        if self.camera_aspect_ratio is None or abs(self.camera_aspect_ratio - new_ratio) > 0.001:
+            self.camera_aspect_ratio = new_ratio
+            self._layout_workspace()
+        target = self.preview_canvas if self.game_mode else self.canvas
+        canvas_width = max(1, target.winfo_width())
+        canvas_height = max(1, target.winfo_height())
         scale = min(canvas_width / source_width, canvas_height / source_height)
         image_width = max(1, round(source_width * scale))
         image_height = max(1, round(source_height * scale))
@@ -645,11 +680,12 @@ class VisionPaintWindow(ctk.CTkToplevel):
         else:
             self.camera_canvas_photo.paste(camera_image)
         if self.camera_canvas_item is None:
-            self.camera_canvas_item = self.canvas.create_image(pad_x, pad_y, image=self.camera_canvas_photo, anchor="nw", tags=("camera-feed",))
-            self.canvas.tag_lower(self.camera_canvas_item)
+            self.camera_canvas_item = target.create_image(pad_x, pad_y, image=self.camera_canvas_photo, anchor="nw", tags=("camera-feed",))
+            target.tag_lower(self.camera_canvas_item)
         else:
-            self.canvas.itemconfigure(self.camera_canvas_item, image=self.camera_canvas_photo)
-            self.canvas.coords(self.camera_canvas_item, pad_x, pad_y)
+            self.camera_canvas_item = self.camera_canvas_item
+            target.itemconfigure(self.camera_canvas_item, image=self.camera_canvas_photo)
+            target.coords(self.camera_canvas_item, pad_x, pad_y)
         self._set_camera_status("", "#72D3A5")
 
     def _canvas_size(self) -> tuple[int, int, int, int]:
@@ -658,6 +694,8 @@ class VisionPaintWindow(ctk.CTkToplevel):
         if self.camera_aspect_ratio is None:
             return width, height, 0, 0
         canvas_ratio = width / height
+        if self.game_mode:
+            return width, height, 0, 0
         if canvas_ratio > self.camera_aspect_ratio:
             frame_width = max(1, round(height * self.camera_aspect_ratio))
             pad_x = (width - frame_width) // 2
@@ -776,7 +814,7 @@ class VisionPaintWindow(ctk.CTkToplevel):
         self.hand_cursor_items = None
         width = max(1, self.canvas.winfo_width())
         height = max(1, self.canvas.winfo_height())
-        if self.camera_canvas_photo is not None:
+        if self.camera_canvas_photo is not None and not self.game_mode:
             _, _, pad_x, pad_y = self._canvas_size()
             self.camera_canvas_item = self.canvas.create_image(pad_x, pad_y, image=self.camera_canvas_photo, anchor="nw", tags=("camera-feed",))
         layer = Image.new("RGBA", (width, height), (0, 0, 0, 0))
