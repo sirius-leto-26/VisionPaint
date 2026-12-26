@@ -637,8 +637,6 @@ class VisionPaintWindow(ctk.CTkToplevel):
             self.canvas.itemconfigure(self.camera_canvas_item, image=self.camera_canvas_photo)
             self.canvas.coords(self.camera_canvas_item, 0, 0)
         self._set_camera_status("", "#72D3A5")
-        if packet.pointer is None:
-        else:
 
     def _canvas_size(self) -> tuple[int, int, int, int]:
         width = max(1, self.canvas.winfo_width())
