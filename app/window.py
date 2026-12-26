@@ -501,6 +501,9 @@ class VisionPaintWindow(ctk.CTkToplevel):
 
     def _set_mode(self, value: str) -> None:
         self.game_mode = value == "Игровой режим"
+        self.canvas.delete("camera-feed")
+        self.preview_canvas.delete("camera-feed")
+        self.camera_canvas_item = None
         if self.game_mode:
             self.training_panel.pack(fill="both", expand=True)
         else:
@@ -683,7 +686,6 @@ class VisionPaintWindow(ctk.CTkToplevel):
             self.camera_canvas_item = target.create_image(pad_x, pad_y, image=self.camera_canvas_photo, anchor="nw", tags=("camera-feed",))
             target.tag_lower(self.camera_canvas_item)
         else:
-            self.camera_canvas_item = self.camera_canvas_item
             target.itemconfigure(self.camera_canvas_item, image=self.camera_canvas_photo)
             target.coords(self.camera_canvas_item, pad_x, pad_y)
         self._set_camera_status("", "#72D3A5")
@@ -810,7 +812,8 @@ class VisionPaintWindow(ctk.CTkToplevel):
         if not hasattr(self, "canvas"):
             return
         self.canvas.delete("all")
-        self.camera_canvas_item = None
+        if not self.game_mode:
+            self.camera_canvas_item = None
         self.hand_cursor_items = None
         width = max(1, self.canvas.winfo_width())
         height = max(1, self.canvas.winfo_height())
