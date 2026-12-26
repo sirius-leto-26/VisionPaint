@@ -374,7 +374,7 @@ class VisionPaintWindow(ctk.CTkToplevel):
             self.board_header.grid_remove()
             self.canvas.grid_configure(row=0, column=0, sticky="nsew", padx=0, pady=0)
             self.board_panel.configure(width=frame_width)
-            self.board_panel.place(relx=0.5, rely=0, relheight=1, width=frame_width, anchor="n")
+            self.board_panel.place(relx=0.5, rely=0, relheight=1, anchor="n")
             self.camera_panel.place_forget()
         self._draw_board()
 
