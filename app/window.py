@@ -256,6 +256,7 @@ class VisionPaintWindow(ctk.CTkToplevel):
         self.workspace = ctk.CTkFrame(body, fg_color="transparent")
         self.workspace.grid(row=0, column=0, sticky="nsew", padx=(0, 16))
         self.workspace.bind("<Configure>", lambda _event: self.after_idle(self._layout_workspace))
+        self.bind("<Configure>", lambda event: self.after_idle(self._layout_workspace) if event.widget is self else None)
         self.camera_panel = ctk.CTkFrame(self.workspace, fg_color=PANEL_BACKGROUND, corner_radius=18, border_width=3, border_color=BORDER_COLOR)
         self.preview_canvas = tk.Canvas(self.camera_panel, background=BOARD_BACKGROUND, highlightthickness=0, bd=0)
         self.preview_canvas.pack(fill="both", expand=True, padx=12, pady=12)
@@ -373,8 +374,8 @@ class VisionPaintWindow(ctk.CTkToplevel):
             self.board_panel.grid_rowconfigure(1, weight=0)
             self.board_header.grid_remove()
             self.canvas.grid_configure(row=0, column=0, sticky="nsew", padx=0, pady=0)
-            self.board_panel.configure(width=frame_width, height=frame_height)
-            self.board_panel.place(x=(width - frame_width) // 2, y=(height - frame_height) // 2)
+            self.board_panel.configure(width=frame_width)
+            self.board_panel.place(relx=0.5, rely=0, relheight=1, width=frame_width, anchor="n")
             self.camera_panel.place_forget()
         self._draw_board()
 
