@@ -248,10 +248,11 @@ class VisionPaintWindow(ctk.CTkToplevel):
         self.status_label.grid(row=0, column=9, padx=10, sticky="e")
         self._build_camera_selector(header)
         body = ctk.CTkFrame(self, fg_color="transparent")
+        self.body = body
         body.grid(row=1, column=0, sticky="nsew", padx=22, pady=20)
         body.grid_rowconfigure(0, weight=1)
         body.grid_columnconfigure(0, weight=1)
-        body.grid_columnconfigure(1, minsize=270)
+        body.grid_columnconfigure(1, minsize=270 if self.game_mode else 0)
         self.workspace = ctk.CTkFrame(body, fg_color="transparent")
         self.workspace.grid(row=0, column=0, sticky="nsew", padx=(0, 16))
         self.workspace.bind("<Configure>", lambda _event: self.after_idle(self._layout_workspace))
@@ -275,7 +276,8 @@ class VisionPaintWindow(ctk.CTkToplevel):
         self.canvas.bind("<B1-Motion>", self._mouse_move)
         self.canvas.bind("<ButtonRelease-1>", self._mouse_stop)
         self.right = ctk.CTkFrame(body, width=270, fg_color=PANEL_BACKGROUND, corner_radius=18, border_width=1, border_color=BORDER_COLOR)
-        self.right.grid(row=0, column=1, sticky="nsew")
+        if self.game_mode:
+            self.right.grid(row=0, column=1, sticky="nsew")
         self.right.grid_propagate(False)
         self._build_controls()
         self._build_camera_panel()
@@ -354,15 +356,8 @@ class VisionPaintWindow(ctk.CTkToplevel):
             self.preview_canvas.configure(background=BOARD_BACKGROUND)
             self.preview_canvas.pack_configure(padx=12, pady=12)
         else:
-            ratio = self.camera_aspect_ratio or (4 / 3)
-            available_width = max(1, width)
-            available_height = max(1, height)
-            frame_width = min(available_width, round(available_height * ratio))
-            frame_height = min(available_height, round(frame_width / ratio))
-            frame_width = max(1, frame_width)
-            frame_height = max(1, frame_height)
-            self.board_panel.configure(width=frame_width, height=frame_height)
-            self.board_panel.place(x=(width - frame_width) // 2, y=(height - frame_height) // 2)
+            self.board_panel.configure(width=width, height=height)
+            self.board_panel.place(x=0, y=0)
             self.camera_panel.place_forget()
         self._draw_board()
 
@@ -512,9 +507,13 @@ class VisionPaintWindow(ctk.CTkToplevel):
         self.preview_canvas.delete("camera-feed")
         self.camera_canvas_item = None
         if self.game_mode:
+            self.body.grid_columnconfigure(1, minsize=270)
+            self.right.grid(row=0, column=1, sticky="nsew")
             self.training_panel.pack(fill="both", expand=True)
         else:
             self.training_panel.pack_forget()
+            self.right.grid_remove()
+            self.body.grid_columnconfigure(1, minsize=0)
         self._layout_workspace()
         self.current_score = None
         self._refresh_challenge()
