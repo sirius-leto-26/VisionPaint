@@ -123,12 +123,15 @@ class StartupWindow(ctk.CTk):
 
     def _choose_mode(self, mode: str) -> None:
         self.selected_mode = mode
-        self.destroy()
+        self.withdraw()
+        self.active_window = VisionPaintWindow(self, mode)
+        self.active_window.focus_force()
 
 
-class VisionPaintWindow(ctk.CTk):
-    def __init__(self, initial_mode: str) -> None:
-        super().__init__()
+class VisionPaintWindow(ctk.CTkToplevel):
+    def __init__(self, master: StartupWindow, initial_mode: str) -> None:
+        super().__init__(master)
+        self.master_window = master
         ctk.set_appearance_mode("dark")
         ctk.set_default_color_theme("blue")
         self.title("VisionPaint")
@@ -213,102 +216,96 @@ class VisionPaintWindow(ctk.CTk):
         return len(self._load_scores())
 
     def _build_ui(self) -> None:
-        header = ctk.CTkFrame(self, fg_color=PANEL_BACKGROUND, corner_radius=0, height=82, border_width=1, border_color=BORDER_COLOR)
+        header = ctk.CTkFrame(self, fg_color=PANEL_BACKGROUND, corner_radius=0, height=76, border_width=1, border_color=BORDER_COLOR)
         header.grid(row=0, column=0, sticky="ew")
-        header.grid_columnconfigure(2, weight=1)
-        ctk.CTkLabel(header, text="✳", width=34, font=ctk.CTkFont(size=25, weight="bold"), text_color="#8AA8FF").grid(row=0, column=0, padx=(24, 4), pady=18, sticky="w")
-        ctk.CTkLabel(header, text="VisionPaint", font=ctk.CTkFont(size=22, weight="bold"), text_color=PRIMARY_TEXT).grid(row=0, column=1, padx=(0, 10), pady=18, sticky="w")
-        ctk.CTkLabel(header, text="Рисуйте движением руки", font=ctk.CTkFont(size=13), text_color=SECONDARY_TEXT).grid(row=0, column=2, padx=4, sticky="w")
-        self.status_label = ctk.CTkLabel(header, text="Запуск камеры…", text_color=SECONDARY_TEXT, font=ctk.CTkFont(size=13))
-        self.status_label.grid(row=0, column=3, padx=24, sticky="e")
-
-        body = ctk.CTkFrame(self, fg_color="transparent")
-        body.grid(row=1, column=0, sticky="nsew", padx=22, pady=20)
-        body.grid_rowconfigure(0, weight=1)
-        body.grid_columnconfigure(1, weight=1)
-        body.grid_columnconfigure(2, minsize=270)
-
-        self.left = ctk.CTkFrame(body, width=270, fg_color=PANEL_BACKGROUND, corner_radius=18, border_width=1, border_color=BORDER_COLOR)
-        self.left.grid(row=0, column=0, sticky="nsw", padx=(0, 16))
-        self.left.grid_propagate(False)
-        self._build_controls()
-
-        board_panel = ctk.CTkFrame(body, fg_color=PANEL_BACKGROUND, corner_radius=18, border_width=3, border_color=BORDER_COLOR)
-        board_panel.grid(row=0, column=1, sticky="nsew", padx=(0, 16))
-        self.board_panel = board_panel
-        board_panel.grid_rowconfigure(1, weight=1)
-        board_panel.grid_columnconfigure(0, weight=1)
-        board_header = ctk.CTkFrame(board_panel, fg_color="transparent")
-        board_header.grid(row=0, column=0, sticky="ew", padx=24, pady=(20, 12))
-        board_header.grid_columnconfigure(0, weight=1)
-        self.board_title = ctk.CTkLabel(board_header, text="Свободный рисунок", font=ctk.CTkFont(size=19, weight="bold"), text_color=PRIMARY_TEXT)
-        self.board_title.grid(row=0, column=0, sticky="w")
-        self.template_label = ctk.CTkLabel(board_header, text="Мышь или указательный палец", font=ctk.CTkFont(size=12), text_color=SECONDARY_TEXT)
-        self.template_label.grid(row=0, column=1, sticky="e")
-        self.canvas = tk.Canvas(board_panel, background=BOARD_BACKGROUND, highlightthickness=0, cursor="crosshair", bd=0)
-        self.canvas.grid(row=1, column=0, sticky="nsew", padx=22, pady=(4, 22))
-        self.canvas.bind("<Configure>", lambda _event: self._draw_board())
-        self.canvas.bind("<Button-1>", self._mouse_start)
-        self.canvas.bind("<B1-Motion>", self._mouse_move)
-        self.canvas.bind("<ButtonRelease-1>", self._mouse_stop)
-
-        self.right = ctk.CTkFrame(body, width=270, fg_color=PANEL_BACKGROUND, corner_radius=18, border_width=1, border_color=BORDER_COLOR)
-        self.right.grid(row=0, column=2, sticky="nsew")
+        header.grid_columnconfigure(8, weight=1)
+        ctk.CTkButton(header, text="←", width=42, height=42, font=ctk.CTkFont(size=22), fg_color=CONTROL_BACKGROUND, hover_color=CONTROL_HOVER, command=self._back_to_menu).grid(row=0, column=0, padx=(14, 8), pady=12)
+        self.color_preview=ctk.CTkButton(header,text="",width=38,height=38,fg_color=self.current_color,hover_color=self.current_color,border_width=2,border_color="#F1F4F9",command=self._open_color_picker)
+        self.color_preview.grid(row=0,column=1,padx=8,pady=12)
+        ctk.CTkLabel(header,text="Цвет",font=ctk.CTkFont(size=11),text_color=SECONDARY_TEXT).grid(row=1,column=1,pady=(0,7))
+        self.width_var=ctk.StringVar(value=self._width_label(self.current_width))
+        self.width_menu=ctk.CTkOptionMenu(header,values=["Тонкая · 4 px","Обычная · 10 px","Средняя · 16 px","Жирная · 22 px","Очень жирная · 28 px"],variable=self.width_var,width=145,height=34,command=self._select_width)
+        self.width_menu.grid(row=0,column=2,padx=8,pady=12)
+        ctk.CTkLabel(header,text="Кисть",font=ctk.CTkFont(size=11),text_color=SECONDARY_TEXT).grid(row=1,column=2,pady=(0,7))
+        self.eraser_var=ctk.StringVar(value=self._eraser_label(self.current_eraser_width))
+        self.eraser_menu=ctk.CTkOptionMenu(header,values=["Тонкий · 50 px","Обычный · 80 px","Средний · 120 px","Широкий · 160 px","Очень широкий · 200 px"],variable=self.eraser_var,width=165,height=34,command=self._select_eraser_width)
+        self.eraser_menu.grid(row=0,column=3,padx=8,pady=12)
+        ctk.CTkLabel(header,text="Ластик",font=ctk.CTkFont(size=11),text_color=SECONDARY_TEXT).grid(row=1,column=3,pady=(0,7))
+        ctk.CTkFrame(header,width=1,height=42,fg_color=BORDER_COLOR).grid(row=0,column=4,padx=10)
+        ctk.CTkButton(header,text="↶",width=42,height=42,font=ctk.CTkFont(size=24),fg_color=CONTROL_BACKGROUND,hover_color=CONTROL_HOVER,command=self._undo).grid(row=0,column=5,padx=5,pady=12)
+        ctk.CTkButton(header,text="▤",width=42,height=42,font=ctk.CTkFont(size=21),fg_color="#4A2929",hover_color="#633333",text_color="#FF8E83",command=self._clear_board).grid(row=0,column=6,padx=5,pady=12)
+        ctk.CTkButton(header,text="↓",width=42,height=42,font=ctk.CTkFont(size=24),fg_color=CONTROL_BACKGROUND,hover_color=CONTROL_HOVER,command=self._save_image).grid(row=0,column=7,padx=5,pady=12)
+        self.status_label=ctk.CTkLabel(header,text="",text_color=SECONDARY_TEXT,font=ctk.CTkFont(size=12))
+        self.status_label.grid(row=0,column=8,padx=14,sticky="e")
+        body=ctk.CTkFrame(self,fg_color="transparent")
+        body.grid(row=1,column=0,sticky="nsew",padx=22,pady=20)
+        body.grid_rowconfigure(0,weight=1)
+        body.grid_columnconfigure(0,weight=1)
+        body.grid_columnconfigure(1,minsize=270)
+        board_panel=ctk.CTkFrame(body,fg_color=PANEL_BACKGROUND,corner_radius=18,border_width=3,border_color=BORDER_COLOR)
+        board_panel.grid(row=0,column=0,sticky="nsew",padx=(0,16))
+        self.board_panel=board_panel
+        board_panel.grid_rowconfigure(1,weight=1)
+        board_panel.grid_columnconfigure(0,weight=1)
+        board_header=ctk.CTkFrame(board_panel,fg_color="transparent")
+        board_header.grid(row=0,column=0,sticky="ew",padx=24,pady=(20,12))
+        board_header.grid_columnconfigure(0,weight=1)
+        self.board_title=ctk.CTkLabel(board_header,text="Свободный рисунок",font=ctk.CTkFont(size=19,weight="bold"),text_color=PRIMARY_TEXT)
+        self.board_title.grid(row=0,column=0,sticky="w")
+        self.template_label=ctk.CTkLabel(board_header,text="Мышь или указательный палец",font=ctk.CTkFont(size=12),text_color=SECONDARY_TEXT)
+        self.template_label.grid(row=0,column=1,sticky="e")
+        self.canvas=tk.Canvas(board_panel,background=BOARD_BACKGROUND,highlightthickness=0,cursor="crosshair",bd=0)
+        self.canvas.grid(row=1,column=0,sticky="nsew",padx=22,pady=(4,22))
+        self.canvas.bind("<Configure>",lambda _event:self._draw_board())
+        self.canvas.bind("<Button-1>",self._mouse_start)
+        self.canvas.bind("<B1-Motion>",self._mouse_move)
+        self.canvas.bind("<ButtonRelease-1>",self._mouse_stop)
+        self.right=ctk.CTkFrame(body,width=270,fg_color=PANEL_BACKGROUND,corner_radius=18,border_width=1,border_color=BORDER_COLOR)
+        self.right.grid(row=0,column=1,sticky="nsew")
         self.right.grid_propagate(False)
         self._build_camera_panel()
         self._build_game_panel()
-        self.bind("<Control-z>", lambda _event: self._undo())
-        self.bind("<Control-s>", lambda _event: self._save_image())
-        self.bind("<Delete>", lambda _event: self._clear_board())
+        self.bind("<Control-z>",lambda _event:self._undo())
+        self.bind("<Control-s>",lambda _event:self._save_image())
+        self.bind("<Delete>",lambda _event:self._clear_board())
+
+    def _width_label(self,value:int)->str:
+        return {4:"Тонкая · 4 px",10:"Обычная · 10 px",16:"Средняя · 16 px",22:"Жирная · 22 px",28:"Очень жирная · 28 px"}.get(value,"Обычная · 10 px")
+
+    def _eraser_label(self,value:int)->str:
+        return {50:"Тонкий · 50 px",80:"Обычный · 80 px",120:"Средний · 120 px",160:"Широкий · 160 px",200:"Очень широкий · 200 px"}.get(value,"Обычный · 80 px")
+
+    def _select_width(self,value:str)->None:
+        self._set_width(float(value.split("·")[-1].strip().split()[0]))
+
+    def _select_eraser_width(self,value:str)->None:
+        self._set_eraser_width(float(value.split("·")[-1].strip().split()[0]))
+
+    def _open_color_picker(self)->None:
+        popup=ctk.CTkToplevel(self)
+        popup.title("Цвет кисти")
+        popup.geometry("250x190")
+        popup.resizable(False,False)
+        popup.transient(self)
+        popup.grab_set()
+        popup.update_idletasks()
+        popup.geometry(f"250x190+{self.winfo_rootx()+40}+{self.winfo_rooty()+80}")
+        ctk.CTkLabel(popup,text="Выберите цвет",font=ctk.CTkFont(size=14,weight="bold")).pack(pady=(15,8))
+        swatches=ctk.CTkFrame(popup,fg_color="transparent")
+        swatches.pack(padx=12,pady=8)
+        for index,color in enumerate(PALETTE):
+            ctk.CTkButton(swatches,text="",width=48,height=42,fg_color=color,hover_color=color,border_width=2,border_color="#F1F4F9" if color==self.current_color else BORDER_COLOR,command=lambda value=color:(self._set_color(value),popup.destroy())).grid(row=index//3,column=index%3,padx=5,pady=5)
+
+    def _back_to_menu(self)->None:
+        self._close()
+        self.master_window.deiconify()
 
     def _build_controls(self) -> None:
-        ctk.CTkLabel(self.left, text="РЕЖИМ РИСОВАНИЯ", font=ctk.CTkFont(size=10, weight="bold"), text_color=SUBTLE_TEXT).pack(anchor="w", padx=20, pady=(22, 9))
-        self.mode_var = ctk.StringVar(value=self.settings.get("mode", "Свободный рисунок"))
-        self.game_mode = self.mode_var.get() == "Игровой режим"
-        self.mode_menu = ctk.CTkOptionMenu(self.left, values=["Свободный рисунок", "Игровой режим"], variable=self.mode_var, command=self._set_mode, height=40, corner_radius=10, font=ctk.CTkFont(size=12))
-        self.mode_menu.pack(fill="x", padx=16, pady=(0, 20))
-        self._attach_dropdown(self.mode_menu, ["Свободный рисунок", "Игровой режим"], 96, command=self._set_mode)
-        ctk.CTkLabel(self.left, text="ЦВЕТ КИСТИ", font=ctk.CTkFont(size=10, weight="bold"), text_color=SUBTLE_TEXT).pack(anchor="w", padx=20, pady=(0, 9))
-        swatches = ctk.CTkFrame(self.left, fg_color="transparent")
-        swatches.pack(fill="x", padx=15, pady=(0, 15))
-        for index, color in enumerate(PALETTE):
-            button = ctk.CTkButton(swatches, text="", width=31, height=31, corner_radius=16, fg_color=color, hover_color=color, border_width=2, border_color=BORDER_COLOR if color != self.current_color else "#F1F4F9", command=lambda value=color: self._set_color(value))
-            button.grid(row=0, column=index, padx=3, pady=4)
-            self.color_buttons[color] = button
-        ctk.CTkLabel(self.left, text="РАЗМЕР КИСТИ", font=ctk.CTkFont(size=10, weight="bold"), text_color=SUBTLE_TEXT).pack(anchor="w", padx=20, pady=(1, 4))
-        self.width_var = ctk.DoubleVar(value=self.current_width)
-        self.width_slider = ctk.CTkSlider(self.left, from_=4, to=28, number_of_steps=12, variable=self.width_var, command=self._set_width)
-        self.width_slider.pack(fill="x", padx=19, pady=(4, 2))
-        self.width_label = ctk.CTkLabel(self.left, text=f"{self.current_width} px", text_color=SECONDARY_TEXT, font=ctk.CTkFont(size=12))
-        self.width_label.pack(anchor="e", padx=18, pady=(0, 9))
-        ctk.CTkLabel(self.left, text="РАЗМЕР ЛАСТИКА", font=ctk.CTkFont(size=10, weight="bold"), text_color=SUBTLE_TEXT).pack(anchor="w", padx=20, pady=(1, 4))
-        self.eraser_var = ctk.DoubleVar(value=self.current_eraser_width)
-        self.eraser_slider = ctk.CTkSlider(self.left, from_=50, to=200, number_of_steps=30, variable=self.eraser_var, command=self._set_eraser_width)
-        self.eraser_slider.pack(fill="x", padx=19, pady=(4, 2))
-        self.eraser_label = ctk.CTkLabel(self.left, text=f"{self.current_eraser_width} px", text_color=SECONDARY_TEXT, font=ctk.CTkFont(size=12))
-        self.eraser_label.pack(anchor="e", padx=18, pady=(0, 9))
-        actions = ctk.CTkFrame(self.left, fg_color="transparent")
-        actions.pack(fill="x", padx=15, pady=(5, 16))
-        ctk.CTkButton(actions, text="Отменить", fg_color=CONTROL_BACKGROUND, hover_color=CONTROL_HOVER, text_color=PRIMARY_TEXT, command=self._undo).pack(side="left", expand=True, fill="x", padx=(0, 5))
-        ctk.CTkButton(actions, text="Очистить", fg_color="#382522", hover_color="#4B2B28", text_color="#FF9A88", command=self._clear_board).pack(side="left", expand=True, fill="x", padx=(5, 0))
-        ctk.CTkButton(self.left, text="↓   Сохранить рисунок", height=40, corner_radius=10, font=ctk.CTkFont(size=12, weight="bold"), command=self._save_image).pack(fill="x", padx=16, pady=(0, 13))
-        ctk.CTkFrame(self.left, height=1, fg_color=BORDER_COLOR).pack(fill="x", padx=18, pady=(1, 14))
-        ctk.CTkLabel(self.left, text="ЖЕСТЫ", font=ctk.CTkFont(size=10, weight="bold"), text_color=SUBTLE_TEXT).pack(anchor="w", padx=20, pady=(0, 8))
-        gesture_rows = (("☝", "Указательный", "рисовать"), ("✌", "Указательный + средний", "перемещать курсор"), ("✊", "Кулак", "стирать"))
-        for icon, name, action in gesture_rows:
-            row = ctk.CTkFrame(self.left, fg_color="transparent")
-            row.pack(fill="x", padx=17, pady=4)
-            ctk.CTkLabel(row, text=icon, width=30, height=30, corner_radius=9, fg_color=CONTROL_BACKGROUND, font=ctk.CTkFont(size=16)).pack(side="left", padx=(0, 9))
-            text = ctk.CTkFrame(row, fg_color="transparent")
-            text.pack(side="left", fill="x")
-            ctk.CTkLabel(text, text=name, font=ctk.CTkFont(size=12), text_color=PRIMARY_TEXT, anchor="w").pack(anchor="w")
-            ctk.CTkLabel(text, text=action, font=ctk.CTkFont(size=10), text_color=SUBTLE_TEXT, anchor="w").pack(anchor="w")
-        ctk.CTkLabel(self.left, text="Также можно рисовать мышью\nи использовать Ctrl+Z.", justify="left", font=ctk.CTkFont(size=11), text_color=SUBTLE_TEXT).pack(anchor="w", padx=20, pady=(15, 0))
+        self.mode_var=ctk.StringVar(value=self.settings.get("mode","Свободный рисунок"))
+        self.game_mode=self.mode_var.get()=="Игровой режим"
 
     def _build_camera_panel(self) -> None:
         ctk.CTkLabel(self.right, text="КАМЕРА", font=ctk.CTkFont(size=10, weight="bold"), text_color=SUBTLE_TEXT).pack(anchor="w", padx=20, pady=(20, 10))
-        self.gesture_status = ctk.CTkLabel(self.right, text="Рука не отслеживается", font=ctk.CTkFont(size=12), text_color=SECONDARY_TEXT)
-        self.gesture_status.pack(anchor="w", padx=19, pady=(0, 12))
         camera_row = ctk.CTkFrame(self.right, fg_color="transparent")
         camera_row.pack(fill="x", padx=18, pady=4)
         ctk.CTkLabel(camera_row, text="Устройство", width=60, anchor="w", font=ctk.CTkFont(size=11), text_color=SECONDARY_TEXT).pack(side="left")
@@ -369,7 +366,6 @@ class VisionPaintWindow(ctk.CTk):
             self.camera_option.configure(values=["Камеры не найдены"], state="disabled")
             self.camera_dropdown.configure(values=["Камеры не найдены"])
             self.camera_var.set("Камеры не найдены")
-            self.gesture_status.configure(text=str(error), text_color="#FF9587", wraplength=220)
             return
         names: dict[str, int] = {}
         for device in devices:
@@ -415,31 +411,36 @@ class VisionPaintWindow(ctk.CTk):
             self._draw_board()
 
     def _build_game_panel(self) -> None:
-        separator = ctk.CTkFrame(self.right, height=1, fg_color=BORDER_COLOR)
+        self.training_panel=ctk.CTkFrame(self.right,fg_color="transparent")
+        self.training_panel.pack(fill="both",expand=True)
+        parent=self.training_panel
+        separator = ctk.CTkFrame(parent, height=1, fg_color=BORDER_COLOR)
         separator.pack(fill="x", padx=18, pady=(15, 15))
-        ctk.CTkLabel(self.right, text="ТРЕНИРОВКА", font=ctk.CTkFont(size=10, weight="bold"), text_color=SUBTLE_TEXT).pack(anchor="w", padx=20, pady=(0, 9))
+        ctk.CTkLabel(parent, text="ТРЕНИРОВКА", font=ctk.CTkFont(size=10, weight="bold"), text_color=SUBTLE_TEXT).pack(anchor="w", padx=20, pady=(0, 9))
         self.difficulty_var = ctk.StringVar(value="Все уровни")
-        self.difficulty_menu = ctk.CTkOptionMenu(self.right, values=["Все уровни", "Простые", "Составные", "Контурные"], variable=self.difficulty_var, command=self._change_difficulty, height=36, corner_radius=9, font=ctk.CTkFont(size=12))
+        self.difficulty_menu = ctk.CTkOptionMenu(parent, values=["Все уровни", "Простые", "Составные", "Контурные"], variable=self.difficulty_var, command=self._change_difficulty, height=36, corner_radius=9, font=ctk.CTkFont(size=12))
         self.difficulty_menu.pack(fill="x", padx=18, pady=(0, 9))
         self._attach_dropdown(self.difficulty_menu, ["Все уровни", "Простые", "Составные", "Контурные"], 180, command=self._change_difficulty)
-        self.challenge_name = ctk.CTkLabel(self.right, text="Включите игровой режим", font=ctk.CTkFont(size=19, weight="bold"), text_color=PRIMARY_TEXT, wraplength=225)
+        self.challenge_name = ctk.CTkLabel(parent, text="Включите игровой режим", font=ctk.CTkFont(size=19, weight="bold"), text_color=PRIMARY_TEXT, wraplength=225)
         self.challenge_name.pack(anchor="w", padx=20, pady=(4, 3))
-        self.challenge_hint = ctk.CTkLabel(self.right, text="Выберите фигуру и попробуйте её нарисовать", font=ctk.CTkFont(size=11), text_color=SECONDARY_TEXT, wraplength=225, justify="left")
+        self.challenge_hint = ctk.CTkLabel(parent, text="Выберите фигуру и попробуйте её нарисовать", font=ctk.CTkFont(size=11), text_color=SECONDARY_TEXT, wraplength=225, justify="left")
         self.challenge_hint.pack(anchor="w", padx=20, pady=(0, 11))
-        self.template_preview = tk.Canvas(self.right, width=226, height=170, background="#101722", highlightthickness=0)
+        self.template_preview = tk.Canvas(parent, width=226, height=170, background="#101722", highlightthickness=0)
         self.template_preview.pack(fill="x", padx=18, pady=(0, 12))
         self.template_preview.bind("<Configure>", lambda _event: self._draw_template_preview(self.current_template))
-        self.score_value = ctk.CTkLabel(self.right, text="Оценка появится после проверки", font=ctk.CTkFont(size=12), text_color=SECONDARY_TEXT, wraplength=220, justify="left")
+        self.score_value = ctk.CTkLabel(parent, text="Оценка появится после проверки", font=ctk.CTkFont(size=12), text_color=SECONDARY_TEXT, wraplength=220, justify="left")
         self.score_value.pack(anchor="w", padx=18, pady=(1, 4))
-        self.best_value = ctk.CTkLabel(self.right, text=f"Лучший результат  {self.best_score:.0f}%", font=ctk.CTkFont(size=11, weight="bold"), text_color="#98B7F5")
+        self.best_value = ctk.CTkLabel(parent, text=f"Лучший результат  {self.best_score:.0f}%", font=ctk.CTkFont(size=11, weight="bold"), text_color="#98B7F5")
         self.best_value.pack(anchor="w", padx=18, pady=(0, 7))
-        self.progress_value = ctk.CTkLabel(self.right, text=f"Попыток сохранено  {self.total_evaluations}", font=ctk.CTkFont(size=10), text_color=SUBTLE_TEXT)
+        self.progress_value = ctk.CTkLabel(parent, text=f"Попыток сохранено  {self.total_evaluations}", font=ctk.CTkFont(size=10), text_color=SUBTLE_TEXT)
         self.progress_value.pack(anchor="w", padx=18, pady=(0, 9))
-        self.evaluate_button = ctk.CTkButton(self.right, text="Проверить рисунок", height=40, corner_radius=10, font=ctk.CTkFont(size=12, weight="bold"), command=self._evaluate, state="normal" if self.game_mode else "disabled")
+        self.evaluate_button = ctk.CTkButton(parent, text="Проверить рисунок", height=40, corner_radius=10, font=ctk.CTkFont(size=12, weight="bold"), command=self._evaluate, state="normal" if self.game_mode else "disabled")
         self.evaluate_button.pack(fill="x", padx=18, pady=(0, 7))
-        self.next_button = ctk.CTkButton(self.right, text="Следующее задание  →", height=36, corner_radius=10, fg_color=CONTROL_BACKGROUND, hover_color=CONTROL_HOVER, text_color=PRIMARY_TEXT, command=self._next_template, state="normal" if self.game_mode else "disabled")
+        self.next_button = ctk.CTkButton(parent, text="Следующее задание  →", height=36, corner_radius=10, fg_color=CONTROL_BACKGROUND, hover_color=CONTROL_HOVER, text_color=PRIMARY_TEXT, command=self._next_template, state="normal" if self.game_mode else "disabled")
         self.next_button.pack(fill="x", padx=18)
         self._refresh_challenge()
+        if not self.game_mode:
+            self.training_panel.pack_forget()
         if self.game_mode:
             self.score_value.configure(text="Нарисуйте фигуру и нажмите «Проверить рисунок»")
 
@@ -462,6 +463,10 @@ class VisionPaintWindow(ctk.CTk):
 
     def _set_mode(self, value: str) -> None:
         self.game_mode = value == "Игровой режим"
+        if self.game_mode:
+            self.training_panel.pack(fill="both", expand=True)
+        else:
+            self.training_panel.pack_forget()
         self.current_score = None
         self._refresh_challenge()
         if self.game_mode:
@@ -523,7 +528,6 @@ class VisionPaintWindow(ctk.CTk):
     def _cycle_color(self) -> None:
         index = PALETTE.index(self.current_color) if self.current_color in PALETTE else -1
         self._set_color(PALETTE[(index + 1) % len(PALETTE)])
-        self.gesture_status.configure(text=f"Выбран цвет  {index % len(PALETTE) + 1} / {len(PALETTE)}", text_color=self.current_color)
 
     def _set_width(self, value: float) -> None:
         self.current_width = int(value)
@@ -537,7 +541,7 @@ class VisionPaintWindow(ctk.CTk):
         self._save_settings()
 
     def _set_camera_status(self, text: str, color: str = SECONDARY_TEXT) -> None:
-        self.status_label.configure(text=text, text_color=color)
+        self.status_label.configure(text="", text_color=color)
 
     def _toggle_camera(self) -> None:
         if self.camera is not None:
@@ -546,7 +550,6 @@ class VisionPaintWindow(ctk.CTk):
             self.active_camera_identity = None
             self._clear_camera_frame()
             self._set_camera_status("Камера выключена")
-            self.gesture_status.configure(text="Рука не отслеживается", text_color=SECONDARY_TEXT)
             self.active_stroke = None
             self.last_pointer = None
             self.hand_cursor = None
@@ -585,7 +588,6 @@ class VisionPaintWindow(ctk.CTk):
             self.active_stroke = None
             self.last_pointer = None
             self.previous_gesture = Gesture.NONE
-            self.gesture_status.configure(text="Рука не отслеживается", text_color=SECONDARY_TEXT)
 
     def _tick(self) -> None:
         try:
@@ -593,7 +595,6 @@ class VisionPaintWindow(ctk.CTk):
                 if self.camera.error:
                     error = self.camera.error
                     self._set_camera_status("Камера недоступна", "#FF9587")
-                    self.gesture_status.configure(text=error, text_color="#FF9587", wraplength=220)
                     self.camera.stop()
                     self.camera = None
                     self.active_camera_identity = None
@@ -627,11 +628,9 @@ class VisionPaintWindow(ctk.CTk):
         else:
             self.canvas.itemconfigure(self.camera_canvas_item, image=self.camera_canvas_photo)
             self.canvas.coords(self.camera_canvas_item, 0, 0)
-        self._set_camera_status(f"Камера работает  ·  {packet.fps:.0f} кадр/с", "#72D3A5")
+        self._set_camera_status("", "#72D3A5")
         if packet.pointer is None:
-            self.gesture_status.configure(text="Рука не отслеживается", text_color=SECONDARY_TEXT)
         else:
-            self.gesture_status.configure(text=f"Жест: {packet.gesture.value}", text_color="#98B7F5")
 
     def _canvas_size(self) -> tuple[int, int, int, int]:
         width = max(1, self.canvas.winfo_width())
@@ -918,7 +917,4 @@ class VisionPaintWindow(ctk.CTk):
 
 
 def run() -> None:
-    selector = StartupWindow()
-    selector.mainloop()
-    if selector.selected_mode is not None:
-        VisionPaintWindow(selector.selected_mode).mainloop()
+    StartupWindow().mainloop()
