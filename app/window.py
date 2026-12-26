@@ -369,7 +369,6 @@ class VisionPaintWindow(ctk.CTkToplevel):
         else:
             ratio = self.camera_aspect_ratio or (4 / 3)
             frame_width = max(1, round(height * ratio))
-            frame_height = height
             self.board_panel.grid_rowconfigure(0, weight=1)
             self.board_panel.grid_rowconfigure(1, weight=0)
             self.board_header.grid_remove()
