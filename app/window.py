@@ -326,6 +326,10 @@ class VisionPaintWindow(ctk.CTkToplevel):
         self.game_mode=self.mode_var.get()=="Игровой режим"
         self.body.grid_columnconfigure(0, weight=0 if self.game_mode else 1, minsize=0)
         self.body.grid_columnconfigure(1, weight=1 if self.game_mode else 0, minsize=320 if self.game_mode else 0)
+        if self.game_mode:
+            self.right.grid(row=0, column=1, sticky="nsew")
+        else:
+            self.right.grid_remove()
 
     def _build_camera_selector(self, parent: ctk.CTkFrame) -> None:
         camera_box = ctk.CTkFrame(parent, fg_color="transparent")
