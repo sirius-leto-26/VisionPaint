@@ -636,7 +636,7 @@ class VisionPaintWindow(ctk.CTkToplevel):
         camera_image = source_image.resize((image_width, image_height), Image.Resampling.BILINEAR)
         pad_x = (canvas_width - image_width) // 2
         pad_y = (canvas_height - image_height) // 2
-        if self.camera_canvas_photo is None or self.camera_canvas_photo.width() != canvas_width or self.camera_canvas_photo.height() != canvas_height:
+        if self.camera_canvas_photo is None or self.camera_canvas_photo.width() != image_width or self.camera_canvas_photo.height() != image_height:
             self.camera_canvas_photo = ImageTk.PhotoImage(camera_image)
         else:
             self.camera_canvas_photo.paste(camera_image)
