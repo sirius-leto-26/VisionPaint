@@ -268,6 +268,7 @@ class VisionPaintWindow(ctk.CTkToplevel):
         self.right.grid_propagate(False)
         self._build_controls()
         self._build_camera_panel()
+        self._refresh_cameras()
         self._build_game_panel()
         self.bind("<Control-z>",lambda _event:self._undo())
         self.bind("<Control-s>",lambda _event:self._save_image())
@@ -319,7 +320,6 @@ class VisionPaintWindow(ctk.CTkToplevel):
         self.camera_dropdown = self._attach_dropdown(self.camera_option, ["Поиск камер…"], 180, width=290, command=self._change_camera)
         ctk.CTkButton(camera_row, text="↻", width=30, height=32, fg_color=CONTROL_BACKGROUND, hover_color=CONTROL_HOVER, text_color=PRIMARY_TEXT, command=self._refresh_cameras).pack(side="left")
         ctk.CTkLabel(camera_box, text="Камера", font=ctk.CTkFont(size=11), text_color=SECONDARY_TEXT).pack(anchor="e", pady=(2, 0))
-        self._refresh_cameras()
 
     def _build_camera_panel(self) -> None:
         hand_row = ctk.CTkFrame(self.right, fg_color="transparent")
