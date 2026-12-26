@@ -50,7 +50,7 @@ class Stroke:
 
 
 class StartupWindow(ctk.CTk):
-    def __init__(self, initial_mode: str) -> None:
+    def __init__(self) -> None:
         super().__init__()
         ctk.set_appearance_mode("dark")
         ctk.set_default_color_theme("blue")
@@ -63,7 +63,8 @@ class StartupWindow(ctk.CTk):
         x = (self.winfo_screenwidth() - 920) // 2
         y = (self.winfo_screenheight() - 560) // 2
         self.geometry(f"920x560+{x}+{y}")
-        self.grid_columnconfigure((0, 1), weight=1)
+        self.grid_columnconfigure(0, weight=1)
+        self.grid_columnconfigure(1, weight=1)
         self.grid_rowconfigure(1, weight=1)
 
         header = ctk.CTkFrame(self, fg_color="transparent")
@@ -74,7 +75,8 @@ class StartupWindow(ctk.CTk):
 
         cards = ctk.CTkFrame(self, fg_color="transparent")
         cards.grid(row=1, column=0, columnspan=2, sticky="nsew", padx=54, pady=(0, 48))
-        cards.grid_columnconfigure((0, 1), weight=1)
+        cards.grid_columnconfigure(0, weight=1)
+        cards.grid_columnconfigure(1, weight=1)
         cards.grid_rowconfigure(0, weight=1)
 
         self._create_mode_card(
@@ -125,7 +127,7 @@ class StartupWindow(ctk.CTk):
 
 
 class VisionPaintWindow(ctk.CTk):
-    def __init__(self) -> None:
+    def __init__(self, initial_mode: str) -> None:
         super().__init__()
         ctk.set_appearance_mode("dark")
         ctk.set_default_color_theme("blue")
