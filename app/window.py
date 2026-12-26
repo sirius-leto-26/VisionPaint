@@ -349,19 +349,16 @@ class VisionPaintWindow(ctk.CTkToplevel):
         height = max(1, self.workspace.winfo_height())
         if self.game_mode:
             ratio = self.camera_aspect_ratio or (4 / 3)
-            camera_height = max(1, height - 30)
-            camera_width = max(31, round(camera_height * ratio) + 30)
-            self.board_panel.grid_rowconfigure(0, weight=0)
-            self.board_panel.grid_rowconfigure(1, weight=1)
-            self.board_header.grid()
-            self.canvas.grid_configure(row=1, column=0, sticky="nsew", padx=22, pady=(4, 22))
-            self.camera_panel.configure(width=camera_width, height=height)
-            self.camera_panel.place(x=0, y=0, relheight=1)
-            board_width = max(1, width - camera_width - 12)
-            self.board_panel.configure(width=board_width, height=height)
-            self.board_panel.place(x=camera_width + 12, y=0, relheight=1)
-            self.preview_canvas.configure(background=BOARD_BACKGROUND)
-            self.preview_canvas.pack_configure(padx=12, pady=12)
+            video_height = max(1, height - 30)
+            frame_width = max(31, round(video_height * ratio) + 30)
+            self.board_panel.grid_rowconfigure(0, weight=1)
+            self.board_panel.grid_rowconfigure(1, weight=0)
+            self.board_header.grid_remove()
+            self.canvas.grid_configure(row=0, column=0, sticky="nsew", padx=12, pady=12)
+            self.board_panel.configure(width=frame_width, height=height)
+            self.board_panel.place(x=0, y=0, relheight=1)
+            self.board_panel.update_idletasks()
+            self.camera_panel.place_forget()
         else:
             ratio = self.camera_aspect_ratio or (4 / 3)
             video_height = max(1, height - 30)
@@ -683,28 +680,21 @@ class VisionPaintWindow(ctk.CTkToplevel):
     def _update_preview(self, packet: HandFrame) -> None:
         active = packet.gesture in (Gesture.DRAW, Gesture.MOVE, Gesture.ERASE)
         border = "#39C978" if active else "#E45B5B"
-        (self.camera_panel if self.game_mode else self.board_panel).configure(border_color=border)
+        self.board_panel.configure(border_color=border)
         source_image = Image.fromarray(packet.image)
         source_width, source_height = source_image.size
         new_ratio = source_width / max(1, source_height)
         if self.camera_aspect_ratio is None or abs(self.camera_aspect_ratio - new_ratio) > 0.001:
             self.camera_aspect_ratio = new_ratio
             self._layout_workspace()
-        target = self.preview_canvas if self.game_mode else self.canvas
+        target = self.canvas
         canvas_width = max(1, target.winfo_width())
         canvas_height = max(1, target.winfo_height())
-        if self.game_mode:
-            scale = min(canvas_width / source_width, canvas_height / source_height)
-            image_width = max(1, round(source_width * scale))
-            image_height = max(1, round(source_height * scale))
-            pad_x = (canvas_width - image_width) // 2
-            pad_y = (canvas_height - image_height) // 2
-        else:
-            scale = canvas_height / source_height
-            image_width = max(1, round(source_width * scale))
-            image_height = canvas_height
-            pad_x = (canvas_width - image_width) // 2
-            pad_y = 0
+        scale = canvas_height / source_height
+        image_width = max(1, round(source_width * scale))
+        image_height = canvas_height
+        pad_x = (canvas_width - image_width) // 2
+        pad_y = 0
         camera_image = source_image.resize((image_width, image_height), Image.Resampling.BILINEAR)
         if self.camera_canvas_photo is None or self.camera_canvas_photo.width() != image_width or self.camera_canvas_photo.height() != image_height:
             self.camera_canvas_photo = ImageTk.PhotoImage(camera_image)
