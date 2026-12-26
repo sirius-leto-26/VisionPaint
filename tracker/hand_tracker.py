@@ -141,13 +141,13 @@ class HandTracker:
                     raw_coords = np.asarray([(point.x, point.y, point.z) for point in landmarks.landmark], dtype=np.float32)
                     landmark_history.append(raw_coords)
                     coords = np.median(np.stack(tuple(landmark_history)), axis=0).tolist()
-                    pointer_history.append((coords[8][0], coords[8][1]))
+                    pointer_history.append((coords[9][0], coords[9][1]))
                     pointer = (float(np.median([point[0] for point in pointer_history])), float(np.median([point[1] for point in pointer_history])))
                     if smoothed is None:
                         smoothed = pointer
                     else:
                         movement = math.dist(pointer, smoothed)
-                        alpha = min(0.9, max(0.52, 0.52 + movement * 3.2))
+                        alpha = min(0.85, max(0.35, 0.35 + movement * 2.8))
                         smoothed = (alpha * pointer[0] + (1 - alpha) * smoothed[0], alpha * pointer[1] + (1 - alpha) * smoothed[1])
                     pointer = smoothed
                     gesture = detector.classify(coords)
@@ -165,7 +165,7 @@ class HandTracker:
                         cv2.line(image, points[start], points[end], (48, 61, 70), 3, cv2.LINE_AA)
                         cv2.line(image, points[start], points[end], (170, 194, 198), 1, cv2.LINE_AA)
                     for index, point in enumerate(points):
-                        radius = 3 if index in (4, 8, 12, 16, 20) else 2
+                        radius = 3 if index in (4, 8, 9, 12, 16, 20) else 2
                         cv2.circle(image, point, radius + 1, (42, 55, 62), -1, cv2.LINE_AA)
                         cv2.circle(image, point, radius, (112, 177, 174), -1, cv2.LINE_AA)
                 current = time.perf_counter()
