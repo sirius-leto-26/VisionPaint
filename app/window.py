@@ -160,6 +160,7 @@ class VisionPaintWindow(ctk.CTkToplevel):
         self.camera: HandTracker | None = None
         self.active_camera_identity: str | None = None
         self.camera_canvas_photo: ImageTk.PhotoImage | None = None
+        self.camera_aspect_ratio: float | None = None
         self.camera_canvas_item: int | None = None
         self.hand_cursor_items: tuple[int, int] | None = None
         self.strokes_layer: Image.Image | None = None
@@ -407,6 +408,7 @@ class VisionPaintWindow(ctk.CTkToplevel):
 
     def _clear_camera_frame(self) -> None:
         self.camera_canvas_photo = None
+        self.camera_aspect_ratio = None
         self.camera_canvas_item = None
         self.strokes_layer = None
         self.stroke_tiles.clear()
@@ -625,24 +627,41 @@ class VisionPaintWindow(ctk.CTkToplevel):
         self.board_panel.configure(border_color=border)
         canvas_width = max(1, self.canvas.winfo_width())
         canvas_height = max(1, self.canvas.winfo_height())
-        camera_image = Image.fromarray(packet.image).resize((canvas_width, canvas_height), Image.Resampling.BILINEAR)
+        source_image = Image.fromarray(packet.image)
+        source_width, source_height = source_image.size
+        self.camera_aspect_ratio = source_width / max(1, source_height)
+        scale = min(canvas_width / source_width, canvas_height / source_height)
+        image_width = max(1, round(source_width * scale))
+        image_height = max(1, round(source_height * scale))
+        camera_image = source_image.resize((image_width, image_height), Image.Resampling.BILINEAR)
+        pad_x = (canvas_width - image_width) // 2
+        pad_y = (canvas_height - image_height) // 2
         if self.camera_canvas_photo is None or self.camera_canvas_photo.width() != canvas_width or self.camera_canvas_photo.height() != canvas_height:
             self.camera_canvas_photo = ImageTk.PhotoImage(camera_image)
         else:
             self.camera_canvas_photo.paste(camera_image)
         if self.camera_canvas_item is None:
-            self.camera_canvas_item = self.canvas.create_image(0, 0, image=self.camera_canvas_photo, anchor="nw", tags=("camera-feed",))
+            self.camera_canvas_item = self.canvas.create_image(pad_x, pad_y, image=self.camera_canvas_photo, anchor="nw", tags=("camera-feed",))
             self.canvas.tag_lower(self.camera_canvas_item)
         else:
             self.canvas.itemconfigure(self.camera_canvas_item, image=self.camera_canvas_photo)
-            self.canvas.coords(self.camera_canvas_item, 0, 0)
+            self.canvas.coords(self.camera_canvas_item, pad_x, pad_y)
         self._set_camera_status("", "#72D3A5")
 
     def _canvas_size(self) -> tuple[int, int, int, int]:
         width = max(1, self.canvas.winfo_width())
         height = max(1, self.canvas.winfo_height())
-        pad_x = 0
-        pad_y = 0
+        if self.camera_aspect_ratio is None:
+            return width, height, 0, 0
+        canvas_ratio = width / height
+        if canvas_ratio > self.camera_aspect_ratio:
+            frame_width = max(1, round(height * self.camera_aspect_ratio))
+            pad_x = (width - frame_width) // 2
+            pad_y = 0
+        else:
+            frame_height = max(1, round(width / self.camera_aspect_ratio))
+            pad_x = 0
+            pad_y = (height - frame_height) // 2
         return width, height, pad_x, pad_y
 
     def _from_camera(self, point: tuple[float, float]) -> tuple[float, float]:
@@ -754,7 +773,8 @@ class VisionPaintWindow(ctk.CTkToplevel):
         width = max(1, self.canvas.winfo_width())
         height = max(1, self.canvas.winfo_height())
         if self.camera_canvas_photo is not None:
-            self.camera_canvas_item = self.canvas.create_image(0, 0, image=self.camera_canvas_photo, anchor="nw", tags=("camera-feed",))
+            _, _, pad_x, pad_y = self._canvas_size()
+            self.camera_canvas_item = self.canvas.create_image(pad_x, pad_y, image=self.camera_canvas_photo, anchor="nw", tags=("camera-feed",))
         layer = Image.new("RGBA", (width, height), (0, 0, 0, 0))
         self.strokes_layer = layer
         draw = ImageDraw.Draw(layer)
