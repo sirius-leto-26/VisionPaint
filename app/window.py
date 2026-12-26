@@ -368,12 +368,13 @@ class VisionPaintWindow(ctk.CTkToplevel):
             self.preview_canvas.pack_configure(padx=12, pady=12)
         else:
             ratio = self.camera_aspect_ratio or (4 / 3)
-            frame_width = max(1, round(height * ratio))
+            video_height = max(1, height - 6)
+            frame_width = max(7, round(video_height * ratio) + 6)
             self.board_panel.grid_rowconfigure(0, weight=1)
             self.board_panel.grid_rowconfigure(1, weight=0)
             self.board_header.grid_remove()
             self.canvas.grid_configure(row=0, column=0, sticky="nsew", padx=0, pady=0)
-            self.board_panel.configure(width=frame_width)
+            self.board_panel.configure(width=frame_width, height=height)
             self.board_panel.place(relx=0.5, rely=0, relheight=1, anchor="n")
             self.camera_panel.place_forget()
         self._draw_board()
@@ -695,12 +696,19 @@ class VisionPaintWindow(ctk.CTkToplevel):
         target = self.preview_canvas if self.game_mode else self.canvas
         canvas_width = max(1, target.winfo_width())
         canvas_height = max(1, target.winfo_height())
-        scale = min(canvas_width / source_width, canvas_height / source_height)
-        image_width = max(1, round(source_width * scale))
-        image_height = max(1, round(source_height * scale))
+        if self.game_mode:
+            scale = min(canvas_width / source_width, canvas_height / source_height)
+            image_width = max(1, round(source_width * scale))
+            image_height = max(1, round(source_height * scale))
+            pad_x = (canvas_width - image_width) // 2
+            pad_y = (canvas_height - image_height) // 2
+        else:
+            scale = canvas_height / source_height
+            image_width = max(1, round(source_width * scale))
+            image_height = canvas_height
+            pad_x = (canvas_width - image_width) // 2
+            pad_y = 0
         camera_image = source_image.resize((image_width, image_height), Image.Resampling.BILINEAR)
-        pad_x = (canvas_width - image_width) // 2
-        pad_y = (canvas_height - image_height) // 2
         if self.camera_canvas_photo is None or self.camera_canvas_photo.width() != image_width or self.camera_canvas_photo.height() != image_height:
             self.camera_canvas_photo = ImageTk.PhotoImage(camera_image)
         else:
