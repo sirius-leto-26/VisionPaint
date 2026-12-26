@@ -155,6 +155,7 @@ class VisionPaintWindow(ctk.CTkToplevel):
         if self.current_color not in PALETTE:
             self.current_color = PALETTE[0]
         self.color_buttons: dict[str, ctk.CTkButton] = {}
+        self.color_popup: ctk.CTkFrame | None = None
         self.current_width = int(self.settings.get("width", 10))
         self.current_eraser_width = max(50, min(200, int(self.settings.get("eraser_width", 80))))
         self.camera: HandTracker | None = None
@@ -238,6 +239,7 @@ class VisionPaintWindow(ctk.CTkToplevel):
         ctk.CTkButton(header,text="💾",width=42,height=42,font=ctk.CTkFont(size=18),fg_color=CONTROL_BACKGROUND,hover_color=CONTROL_HOVER,command=self._save_image).grid(row=0,column=7,padx=5,pady=12)
         self.status_label=ctk.CTkLabel(header,text="",text_color=SECONDARY_TEXT,font=ctk.CTkFont(size=12))
         self.status_label.grid(row=0,column=8,padx=14,sticky="e")
+        self._build_camera_selector(header)
         body=ctk.CTkFrame(self,fg_color="transparent")
         body.grid(row=1,column=0,sticky="nsew",padx=22,pady=20)
         body.grid_rowconfigure(0,weight=1)
@@ -284,19 +286,15 @@ class VisionPaintWindow(ctk.CTkToplevel):
         self._set_eraser_width(float(value.split("·")[-1].strip().split()[0]))
 
     def _open_color_picker(self)->None:
-        popup=ctk.CTkToplevel(self)
-        popup.title("Цвет кисти")
-        popup.geometry("250x190")
-        popup.resizable(False,False)
-        popup.transient(self)
-        popup.grab_set()
-        popup.update_idletasks()
-        popup.geometry(f"250x190+{self.winfo_rootx()+40}+{self.winfo_rooty()+80}")
-        ctk.CTkLabel(popup,text="Выберите цвет",font=ctk.CTkFont(size=14,weight="bold")).pack(pady=(15,8))
-        swatches=ctk.CTkFrame(popup,fg_color="transparent")
-        swatches.pack(padx=12,pady=8)
-        for index,color in enumerate(PALETTE):
-            ctk.CTkButton(swatches,text="",width=48,height=42,fg_color=color,hover_color=color,border_width=2,border_color="#F1F4F9" if color==self.current_color else BORDER_COLOR,command=lambda value=color:(self._set_color(value),popup.destroy())).grid(row=index//3,column=index%3,padx=5,pady=5)
+        if self.color_popup is not None:
+            self.color_popup.destroy()
+            self.color_popup = None
+            return
+        self.color_popup = ctk.CTkFrame(self, width=174, height=126, fg_color=PANEL_BACKGROUND, corner_radius=0, border_width=1, border_color=BORDER_COLOR)
+        self.color_popup.place(x=self.color_preview.winfo_rootx()-self.winfo_rootx(), y=self.color_preview.winfo_rooty()-self.winfo_rooty()+self.color_preview.winfo_height()+8)
+        self.color_popup.lift()
+        for index, color in enumerate(PALETTE):
+            ctk.CTkButton(self.color_popup, text="", width=42, height=42, corner_radius=0, fg_color=color, hover_color=color, border_width=2, border_color="#F1F4F9" if color == self.current_color else BORDER_COLOR, command=lambda value=color: self._set_color(value)).grid(row=index // 3, column=index % 3, padx=7, pady=7)
 
     def _back_to_menu(self)->None:
         self._save_settings()
@@ -310,16 +308,20 @@ class VisionPaintWindow(ctk.CTkToplevel):
         self.mode_var=ctk.StringVar(value=self.settings.get("mode","Свободный рисунок"))
         self.game_mode=self.mode_var.get()=="Игровой режим"
 
-    def _build_camera_panel(self) -> None:
-        ctk.CTkLabel(self.right, text="КАМЕРА", font=ctk.CTkFont(size=10, weight="bold"), text_color=SUBTLE_TEXT).pack(anchor="w", padx=20, pady=(20, 10))
-        camera_row = ctk.CTkFrame(self.right, fg_color="transparent")
-        camera_row.pack(fill="x", padx=18, pady=4)
-        ctk.CTkLabel(camera_row, text="Устройство", width=60, anchor="w", font=ctk.CTkFont(size=11), text_color=SECONDARY_TEXT).pack(side="left")
+    def _build_camera_selector(self, parent: ctk.CTkFrame) -> None:
+        camera_box = ctk.CTkFrame(parent, fg_color="transparent")
+        camera_box.grid(row=0, column=9, rowspan=2, sticky="e", padx=(8, 18), pady=(7, 3))
+        camera_row = ctk.CTkFrame(camera_box, fg_color="transparent")
+        camera_row.pack(anchor="e")
         self.camera_var = ctk.StringVar(value="Поиск камер…")
-        self.camera_option = ctk.CTkOptionMenu(camera_row, values=["Поиск камер…"], variable=self.camera_var, width=118, height=30, command=self._change_camera)
-        self.camera_option.pack(side="left", padx=(0, 4))
+        self.camera_option = ctk.CTkOptionMenu(camera_row, values=["Поиск камер…"], variable=self.camera_var, width=190, height=32, command=self._change_camera)
+        self.camera_option.pack(side="left", padx=(0, 5))
         self.camera_dropdown = self._attach_dropdown(self.camera_option, ["Поиск камер…"], 180, width=290, command=self._change_camera)
-        ctk.CTkButton(camera_row, text="↻", width=28, height=30, fg_color=CONTROL_BACKGROUND, hover_color=CONTROL_HOVER, text_color=PRIMARY_TEXT, command=self._refresh_cameras).pack(side="left")
+        ctk.CTkButton(camera_row, text="↻", width=30, height=32, fg_color=CONTROL_BACKGROUND, hover_color=CONTROL_HOVER, text_color=PRIMARY_TEXT, command=self._refresh_cameras).pack(side="left")
+        ctk.CTkLabel(camera_box, text="Камера", font=ctk.CTkFont(size=11), text_color=SECONDARY_TEXT).pack(anchor="e", pady=(2, 0))
+        self._refresh_cameras()
+
+    def _build_camera_panel(self) -> None:
         hand_row = ctk.CTkFrame(self.right, fg_color="transparent")
         hand_row.pack(fill="x", padx=18, pady=4)
         ctk.CTkLabel(hand_row, text="Ведущая рука", width=75, anchor="w", font=ctk.CTkFont(size=11), text_color=SECONDARY_TEXT).pack(side="left")
@@ -327,7 +329,6 @@ class VisionPaintWindow(ctk.CTkToplevel):
         self.hand_option = ctk.CTkOptionMenu(hand_row, values=["Любая", "Правая", "Левая"], variable=self.hand_var, width=120, height=30, command=self._change_hand)
         self.hand_option.pack(side="right")
         self._attach_dropdown(self.hand_option, ["Любая", "Правая", "Левая"], 144, command=self._change_hand)
-        self._refresh_cameras()
 
     def _attach_dropdown(self, widget: ctk.CTkOptionMenu, values: list[str], height: int, width: int | None = None, command: Callable[[str], None] | None = None) -> CTkScrollableDropdown:
         def select(value: str) -> None:
@@ -524,6 +525,9 @@ class VisionPaintWindow(ctk.CTkToplevel):
         if color not in PALETTE:
             return
         self.current_color = color
+        if self.color_popup is not None:
+            self.color_popup.destroy()
+            self.color_popup = None
         self.active_stroke = None
         self.last_pointer = None
         self.mouse_drawing = False
