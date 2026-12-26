@@ -346,8 +346,11 @@ class VisionPaintWindow(ctk.CTkToplevel):
             camera_height = min(height, (width * 0.4) / ratio)
             camera_width = max(1, round(camera_height * ratio))
             camera_height = max(1, round(camera_height))
-            self.camera_panel.place(x=0, y=(height - camera_height) // 2, width=camera_width, height=camera_height)
-            self.board_panel.place(x=camera_width + 12, y=0, width=max(1, width - camera_width - 12), height=height)
+            self.camera_panel.configure(width=camera_width, height=camera_height)
+            self.camera_panel.place(x=0, y=(height - camera_height) // 2)
+            board_width = max(1, width - camera_width - 12)
+            self.board_panel.configure(width=board_width, height=height)
+            self.board_panel.place(x=camera_width + 12, y=0)
             self.preview_canvas.configure(background=BOARD_BACKGROUND)
             self.preview_canvas.pack_configure(padx=12, pady=12)
         else:
@@ -358,7 +361,8 @@ class VisionPaintWindow(ctk.CTkToplevel):
             frame_height = min(available_height, round(frame_width / ratio))
             frame_width = max(1, frame_width)
             frame_height = max(1, frame_height)
-            self.board_panel.place(x=(width - frame_width) // 2, y=(height - frame_height) // 2, width=frame_width, height=frame_height)
+            self.board_panel.configure(width=frame_width, height=frame_height)
+            self.board_panel.place(x=(width - frame_width) // 2, y=(height - frame_height) // 2)
             self.camera_panel.place_forget()
         self._draw_board()
 
