@@ -263,6 +263,7 @@ class VisionPaintWindow(ctk.CTkToplevel):
         self.right=ctk.CTkFrame(body,width=270,fg_color=PANEL_BACKGROUND,corner_radius=18,border_width=1,border_color=BORDER_COLOR)
         self.right.grid(row=0,column=1,sticky="nsew")
         self.right.grid_propagate(False)
+        self._build_controls()
         self._build_camera_panel()
         self._build_game_panel()
         self.bind("<Control-z>",lambda _event:self._undo())
@@ -297,7 +298,11 @@ class VisionPaintWindow(ctk.CTkToplevel):
             ctk.CTkButton(swatches,text="",width=48,height=42,fg_color=color,hover_color=color,border_width=2,border_color="#F1F4F9" if color==self.current_color else BORDER_COLOR,command=lambda value=color:(self._set_color(value),popup.destroy())).grid(row=index//3,column=index%3,padx=5,pady=5)
 
     def _back_to_menu(self)->None:
-        self._close()
+        self._save_settings()
+        if self.camera is not None:
+            self.camera.stop()
+            self.camera = None
+        self.destroy()
         self.master_window.deiconify()
 
     def _build_controls(self) -> None:
@@ -523,6 +528,8 @@ class VisionPaintWindow(ctk.CTkToplevel):
         self.mouse_stroke = None
         for value, button in self.color_buttons.items():
             button.configure(border_color="#F1F4F9" if value == color else BORDER_COLOR)
+        if hasattr(self, "color_preview"):
+            self.color_preview.configure(fg_color=color, hover_color=color)
         self._save_settings()
 
     def _cycle_color(self) -> None:
@@ -531,13 +538,14 @@ class VisionPaintWindow(ctk.CTkToplevel):
 
     def _set_width(self, value: float) -> None:
         self.current_width = int(value)
-        self.width_label.configure(text=f"{self.current_width} px")
+        if hasattr(self, "width_var"):
+            self.width_var.set(self._width_label(self.current_width))
         self._save_settings()
 
     def _set_eraser_width(self, value: float) -> None:
         self.current_eraser_width = max(50, min(200, int(round(value))))
-        self.eraser_var.set(self.current_eraser_width)
-        self.eraser_label.configure(text=f"{self.current_eraser_width} px")
+        if hasattr(self, "eraser_var"):
+            self.eraser_var.set(self._eraser_label(self.current_eraser_width))
         self._save_settings()
 
     def _set_camera_status(self, text: str, color: str = SECONDARY_TEXT) -> None:
@@ -913,7 +921,7 @@ class VisionPaintWindow(ctk.CTkToplevel):
         if self.camera is not None:
             self.camera.stop()
             self.camera = None
-        self.destroy()
+        self.master_window.destroy()
 
 
 def run() -> None:
