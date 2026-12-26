@@ -49,6 +49,81 @@ class Stroke:
     erase: bool = False
 
 
+class StartupWindow(ctk.CTk):
+    def __init__(self, initial_mode: str) -> None:
+        super().__init__()
+        ctk.set_appearance_mode("dark")
+        ctk.set_default_color_theme("blue")
+        self.selected_mode: str | None = None
+        self.title("VisionPaint")
+        self.geometry("920x560")
+        self.resizable(False, False)
+        self.configure(fg_color=APP_BACKGROUND)
+        self.update_idletasks()
+        x = (self.winfo_screenwidth() - 920) // 2
+        y = (self.winfo_screenheight() - 560) // 2
+        self.geometry(f"920x560+{x}+{y}")
+        self.grid_columnconfigure((0, 1), weight=1)
+        self.grid_rowconfigure(1, weight=1)
+
+        header = ctk.CTkFrame(self, fg_color="transparent")
+        header.grid(row=0, column=0, columnspan=2, sticky="ew", padx=54, pady=(42, 24))
+        ctk.CTkLabel(header, text="✳", font=ctk.CTkFont(size=30, weight="bold"), text_color="#8AA8FF").pack()
+        ctk.CTkLabel(header, text="VisionPaint", font=ctk.CTkFont(size=30, weight="bold"), text_color=PRIMARY_TEXT).pack(pady=(5, 5))
+        ctk.CTkLabel(header, text="Выберите, как хотите рисовать сегодня", font=ctk.CTkFont(size=14), text_color=SECONDARY_TEXT).pack()
+
+        cards = ctk.CTkFrame(self, fg_color="transparent")
+        cards.grid(row=1, column=0, columnspan=2, sticky="nsew", padx=54, pady=(0, 48))
+        cards.grid_columnconfigure((0, 1), weight=1)
+        cards.grid_rowconfigure(0, weight=1)
+
+        self._create_mode_card(
+            cards,
+            0,
+            "✎",
+            "Свободный рисунок",
+            "Рисуйте без ограничений: создавайте свои идеи, экспериментируйте с цветами и управляйте кистью движением руки.",
+            "Начать рисовать",
+            "#26385A",
+            "#8AA8FF",
+            "Свободный рисунок",
+        )
+        self._create_mode_card(
+            cards,
+            1,
+            "◇",
+            "Игровой режим",
+            "Выполняйте задания с фигурами и узорами, проверяйте точность рисунка и улучшайте свои результаты.",
+            "Играть",
+            "#253F3A",
+            "#72D3A5",
+            "Игровой режим",
+        )
+
+    def _create_mode_card(
+        self,
+        parent: ctk.CTkFrame,
+        column: int,
+        icon: str,
+        title: str,
+        description: str,
+        action: str,
+        background: str,
+        accent: str,
+        mode: str,
+    ) -> None:
+        card = ctk.CTkFrame(parent, fg_color=PANEL_BACKGROUND, corner_radius=22, border_width=1, border_color=BORDER_COLOR)
+        card.grid(row=0, column=column, sticky="nsew", padx=(0, 12) if column == 0 else (12, 0))
+        ctk.CTkLabel(card, text=icon, width=76, height=76, corner_radius=20, fg_color=background, text_color=accent, font=ctk.CTkFont(size=38, weight="bold")).pack(anchor="w", padx=26, pady=(28, 22))
+        ctk.CTkLabel(card, text=title, font=ctk.CTkFont(size=21, weight="bold"), text_color=PRIMARY_TEXT).pack(anchor="w", padx=26)
+        ctk.CTkLabel(card, text=description, font=ctk.CTkFont(size=13), text_color=SECONDARY_TEXT, justify="left", wraplength=330).pack(anchor="w", padx=26, pady=(12, 22), fill="x", expand=True)
+        ctk.CTkButton(card, text=action + "   →", height=44, corner_radius=12, fg_color=accent, hover_color=accent, text_color="#101722", font=ctk.CTkFont(size=13, weight="bold"), command=lambda: self._choose_mode(mode)).pack(fill="x", padx=26, pady=(0, 26))
+
+    def _choose_mode(self, mode: str) -> None:
+        self.selected_mode = mode
+        self.destroy()
+
+
 class VisionPaintWindow(ctk.CTk):
     def __init__(self) -> None:
         super().__init__()
@@ -61,6 +136,7 @@ class VisionPaintWindow(ctk.CTk):
         self.grid_columnconfigure(0, weight=1)
         self.grid_rowconfigure(1, weight=1)
         self.settings = self._load_settings()
+        self.settings["mode"] = initial_mode
         self.camera_devices: dict[str, CameraDevice] = {}
         self.selected_camera: CameraDevice | None = None
         self.camera_dropdown: CTkScrollableDropdown | None = None
@@ -840,4 +916,7 @@ class VisionPaintWindow(ctk.CTk):
 
 
 def run() -> None:
-    VisionPaintWindow().mainloop()
+    selector = StartupWindow()
+    selector.mainloop()
+    if selector.selected_mode is not None:
+        VisionPaintWindow(selector.selected_mode).mainloop()
