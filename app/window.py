@@ -263,11 +263,11 @@ class VisionPaintWindow(ctk.CTkToplevel):
         self.bind("<Delete>", lambda _event: self._clear_board())
 
     def _build_ribbon(self) -> None:
-        self.ribbon = ctk.CTkFrame(self, fg_color=PANEL_BACKGROUND, corner_radius=0, height=68, border_width=1, border_color=BORDER_COLOR)
+        self.ribbon = ctk.CTkFrame(self, fg_color=PANEL_BACKGROUND, corner_radius=0, height=100, border_width=1, border_color=BORDER_COLOR)
         self.ribbon.grid(row=0, column=0, sticky="ew")
-        self.grid_rowconfigure(0, minsize=68, weight=0)
+        self.grid_rowconfigure(0, minsize=100, weight=0)
         self.ribbon.grid_propagate(False)
-        self.ribbon.configure(height=68)
+        self.ribbon.configure(height=100)
         self.ribbon.grid_columnconfigure(0, weight=1)
 
         self.ribbon_tab_bar = ctk.CTkFrame(self.ribbon, fg_color="transparent", height=23)
