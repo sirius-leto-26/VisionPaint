@@ -263,16 +263,19 @@ class VisionPaintWindow(ctk.CTkToplevel):
         self.bind("<Delete>", lambda _event: self._clear_board())
 
     def _build_ribbon(self) -> None:
-        self.ribbon = ctk.CTkFrame(self, fg_color=PANEL_BACKGROUND, corner_radius=0, height=84, border_width=1, border_color=BORDER_COLOR)
+        self.ribbon = ctk.CTkFrame(self, fg_color=PANEL_BACKGROUND, corner_radius=0, height=68, border_width=1, border_color=BORDER_COLOR)
         self.ribbon.grid(row=0, column=0, sticky="ew")
+        self.grid_rowconfigure(0, minsize=68, weight=0)
         self.ribbon.grid_propagate(False)
+        self.ribbon.configure(height=68)
         self.ribbon.grid_columnconfigure(0, weight=1)
 
-        self.ribbon_tab_bar = ctk.CTkFrame(self.ribbon, fg_color="transparent", height=27)
-        self.ribbon_tab_bar.pack(fill="x", padx=10, pady=(3, 0))
+        self.ribbon_tab_bar = ctk.CTkFrame(self.ribbon, fg_color="transparent", height=23)
+        self.ribbon_tab_bar.pack(fill="x", padx=10, pady=(2, 0))
         self.ribbon_tab_bar.pack_propagate(False)
-        self.ribbon_content = ctk.CTkFrame(self.ribbon, fg_color="transparent")
-        self.ribbon_content.pack(fill="both", expand=True, padx=8, pady=(0, 3))
+        self.ribbon_content = ctk.CTkFrame(self.ribbon, fg_color="transparent", height=40)
+        self.ribbon_content.pack(fill="x", padx=8, pady=(0, 2))
+        self.ribbon_content.pack_propagate(False)
         self.ribbon_tabs: dict[str, ctk.CTkFrame] = {}
         self.ribbon_tab_buttons: dict[str, ctk.CTkButton] = {}
         self.active_ribbon_tab: str | None = None
@@ -285,7 +288,7 @@ class VisionPaintWindow(ctk.CTkToplevel):
                 self.ribbon_tab_bar,
                 text=name,
                 width=104,
-                height=25,
+                height=21,
                 corner_radius=6,
                 fg_color=CONTROL_BACKGROUND,
                 hover_color=CONTROL_HOVER,
@@ -299,43 +302,42 @@ class VisionPaintWindow(ctk.CTkToplevel):
 
         file_tab = self.ribbon_tabs["Файл"]
         group = self._ribbon_group(file_tab, "Файл")
-        ctk.CTkButton(group, text="← Назад", width=90, height=30, fg_color=CONTROL_BACKGROUND, hover_color=CONTROL_HOVER, command=self._back_to_menu).pack(side="left", padx=4, pady=5)
-        ctk.CTkButton(group, text="Отменить", width=90, height=30, fg_color=CONTROL_BACKGROUND, hover_color=CONTROL_HOVER, command=self._undo).pack(side="left", padx=4, pady=5)
-        ctk.CTkButton(group, text="Очистить", width=90, height=30, fg_color="#4A2929", hover_color="#633333", text_color="#FF8E83", command=self._clear_board).pack(side="left", padx=4, pady=5)
-        ctk.CTkButton(group, text="Сохранить", width=100, height=30, fg_color=CONTROL_BACKGROUND, hover_color=CONTROL_HOVER, command=self._save_image).pack(side="left", padx=4, pady=5)
+        ctk.CTkButton(group, text="← Назад", width=90, height=24, fg_color=CONTROL_BACKGROUND, hover_color=CONTROL_HOVER, command=self._back_to_menu).pack(side="left", padx=4, pady=1)
+        ctk.CTkButton(group, text="Отменить", width=90, height=24, fg_color=CONTROL_BACKGROUND, hover_color=CONTROL_HOVER, command=self._undo).pack(side="left", padx=4, pady=1)
+        ctk.CTkButton(group, text="Очистить", width=90, height=24, fg_color="#4A2929", hover_color="#633333", text_color="#FF8E83", command=self._clear_board).pack(side="left", padx=4, pady=1)
+        ctk.CTkButton(group, text="Сохранить", width=100, height=24, fg_color=CONTROL_BACKGROUND, hover_color=CONTROL_HOVER, command=self._save_image).pack(side="left", padx=4, pady=1)
 
         draw_tab = self.ribbon_tabs["Рисование"]
         group = self._ribbon_group(draw_tab, "Цвет")
-        self.color_preview = ctk.CTkButton(group, text="", width=38, height=32, fg_color=self.current_color, hover_color=self.current_color, border_width=2, border_color="#F1F4F9", command=self._open_color_picker)
-        self.color_preview.pack(side="left", padx=6, pady=5)
+        self.color_preview = ctk.CTkButton(group, text="", width=34, height=28, fg_color=self.current_color, hover_color=self.current_color, border_width=2, border_color="#F1F4F9", command=self._open_color_picker)
+        self.color_preview.pack(side="left", padx=6, pady=1)
 
         group = self._ribbon_group(draw_tab, "Кисть")
         self.width_var = ctk.StringVar(value=self._width_label(self.current_width))
-        self.width_menu = ctk.CTkOptionMenu(group, values=["Тонкая · 4 px", "Обычная · 10 px", "Средняя · 16 px", "Жирная · 22 px", "Очень жирная · 28 px"], variable=self.width_var, width=160, height=30, command=self._select_width)
-        self.width_menu.pack(side="left", padx=6, pady=5)
+        self.width_menu = ctk.CTkOptionMenu(group, values=["Тонкая · 4 px", "Обычная · 10 px", "Средняя · 16 px", "Жирная · 22 px", "Очень жирная · 28 px"], variable=self.width_var, width=160, height=24, command=self._select_width)
+        self.width_menu.pack(side="left", padx=6, pady=1)
 
         group = self._ribbon_group(draw_tab, "Ластик")
         self.eraser_var = ctk.StringVar(value=self._eraser_label(self.current_eraser_width))
-        self.eraser_menu = ctk.CTkOptionMenu(group, values=["Тонкий · 50 px", "Обычный · 80 px", "Средний · 120 px", "Широкий · 160 px", "Очень широкий · 200 px"], variable=self.eraser_var, width=175, height=30, command=self._select_eraser_width)
-        self.eraser_menu.pack(side="left", padx=6, pady=5)
+        self.eraser_menu = ctk.CTkOptionMenu(group, values=["Тонкий · 50 px", "Обычный · 80 px", "Средний · 120 px", "Широкий · 160 px", "Очень широкий · 200 px"], variable=self.eraser_var, width=175, height=24, command=self._select_eraser_width)
+        self.eraser_menu.pack(side="left", padx=6, pady=1)
 
         camera_tab = self.ribbon_tabs["Камера"]
         self.hand_var = ctk.StringVar(value=self.settings.get("hand", "Любая"))
         group = self._ribbon_group(camera_tab, "Рука")
-        self.hand_option = ctk.CTkOptionMenu(group, values=["Любая", "Правая", "Левая"], variable=self.hand_var, width=130, height=30, command=self._change_hand)
-        self.hand_option.pack(side="left", padx=6, pady=5)
+        self.hand_option = ctk.CTkOptionMenu(group, values=["Любая", "Правая", "Левая"], variable=self.hand_var, width=130, height=24, command=self._change_hand)
+        self.hand_option.pack(side="left", padx=6, pady=1)
         self._attach_dropdown(self.hand_option, ["Любая", "Правая", "Левая"], 144, command=self._change_hand)
 
         group = self._ribbon_group(camera_tab, "Камера")
         self.camera_var = ctk.StringVar(value="Поиск камер…")
-        self.camera_option = ctk.CTkOptionMenu(group, values=["Поиск камер…"], variable=self.camera_var, width=210, height=30, command=self._change_camera)
-        self.camera_option.pack(side="left", padx=(6, 3), pady=5)
+        self.camera_option = ctk.CTkOptionMenu(group, values=["Поиск камер…"], variable=self.camera_var, width=210, height=24, command=self._change_camera)
+        self.camera_option.pack(side="left", padx=(6, 3), pady=1)
         self.camera_dropdown = self._attach_dropdown(self.camera_option, ["Поиск камер…"], 180, width=290, command=self._change_camera)
-        ctk.CTkButton(group, text="↻", width=36, height=30, fg_color=CONTROL_BACKGROUND, hover_color=CONTROL_HOVER, command=self._refresh_cameras).pack(side="left", padx=(2, 6), pady=5)
+        ctk.CTkButton(group, text="↻", width=32, height=24, fg_color=CONTROL_BACKGROUND, hover_color=CONTROL_HOVER, command=self._refresh_cameras).pack(side="left", padx=(2, 6), pady=1)
 
-        group = self._ribbon_group(camera_tab, "Состояние")
-        self.status_label = ctk.CTkLabel(group, text="", text_color=SECONDARY_TEXT, font=ctk.CTkFont(size=12))
-        self.status_label.pack(side="left", padx=8, pady=5)
+        self.status_label = ctk.CTkLabel(group, text="", text_color=SECONDARY_TEXT, font=ctk.CTkFont(size=11))
+        self.status_label.pack(side="left", padx=8, pady=1)
 
         self._select_ribbon_tab("Файл")
 
@@ -682,7 +684,7 @@ class VisionPaintWindow(ctk.CTkToplevel):
         self._save_settings()
 
     def _set_camera_status(self, text: str, color: str = SECONDARY_TEXT) -> None:
-        self.status_label.configure(text="", text_color=color)
+        self.status_label.configure(text=text, text_color=color)
 
     def _toggle_camera(self) -> None:
         if self.camera is not None:
