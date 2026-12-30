@@ -458,6 +458,7 @@ source = { virtual = "." }
 dependencies = [
     { name = "comgrab3" },
     { name = "customtkinter" },
+    { name = "fonttools" },
     { name = "mediapipe" },
     { name = "numpy" },
     { name = "opencv-contrib-python" },
@@ -469,6 +470,7 @@ dependencies = [
 requires-dist = [
     { name = "comgrab3", specifier = "==1.0.0" },
     { name = "customtkinter", specifier = "==5.2.2" },
+    { name = "fonttools", specifier = ">=4.69.1" },
     { name = "mediapipe", specifier = "==0.10.21" },
     { name = "numpy", specifier = ">=1.26,<2" },
     { name = "opencv-contrib-python", specifier = ">=4.10,<5" },
