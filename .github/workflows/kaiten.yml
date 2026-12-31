@@ -30,6 +30,14 @@ jobs:
 
               # Ищем все тикеты формата [12345]
               card_ids = set(re.findall(r"\[(\d+)\]", msg))
+              if not card_ids:
+                  continue
+
+              # Убираем [12345] и схлопываем лишние пробелы вокруг
+              clean_msg = re.sub(r"\s*\[\d+\]\s*", " ", msg).strip()
+              # На случай, если коммит состоял только из номера тикета
+              if not clean_msg:
+                  clean_msg = msg
 
               for card_id in card_ids:
                   links_url = f"https://{domain}/api/latest/cards/{card_id}/external-links"
@@ -44,10 +52,10 @@ jobs:
                           print(f"Link already exists in card [{card_id}], skipping.")
                           continue
 
-                      # 2. Добавляем новую внешнюю ссылку с текстом коммита
+                      # 2. Добавляем новую внешнюю ссылку с очищенным текстом коммита
                       payload = {
                           "url": url,
-                          "description": msg
+                          "description": clean_msg
                       }
 
                       post_req = urllib.request.Request(
@@ -57,7 +65,7 @@ jobs:
                           method="POST"
                       )
                       urllib.request.urlopen(post_req)
-                      print(f"Successfully added link to card [{card_id}]")
+                      print(f"Successfully added link to card [{card_id}]: {clean_msg}")
 
                   except Exception as e:
                       print(f"Failed to add link to card [{card_id}]: {e}")
