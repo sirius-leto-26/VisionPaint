@@ -3,10 +3,10 @@ on:
   push:
 
 jobs:
-  update-card-description:
+  add-external-link:
     runs-on: ubuntu-latest
     steps:
-      - name: Append commit to Kaiten card description
+      - name: Add commit link to Kaiten card
         env:
           KAITEN_TOKEN: ${{ secrets.KAITEN_TOKEN }}
           KAITEN_DOMAIN: ${{ secrets.KAITEN_DOMAIN }}
@@ -32,38 +32,33 @@ jobs:
               card_ids = set(re.findall(r"\[(\d+)\]", msg))
 
               for card_id in card_ids:
-                  api_url = f"https://{domain}/api/latest/cards/{card_id}"
+                  links_url = f"https://{domain}/api/latest/cards/{card_id}/external-links"
 
                   try:
-                      # Получаем текущее описание, чтобы не затереть его
-                      get_req = urllib.request.Request(api_url, headers=headers, method="GET")
+                      # 1. Проверяем уже прикрепленные ссылки, чтобы избежать дублей
+                      get_req = urllib.request.Request(links_url, headers=headers, method="GET")
                       with urllib.request.urlopen(get_req) as resp:
-                          card_data = json.loads(resp.read().decode("utf-8"))
+                          existing_links = json.loads(resp.read().decode("utf-8"))
 
-                      old_desc = card_data.get("description") or ""
-
-                      # Защита от дублирования при перезапуске
-                      if url in old_desc:
-                          print(f"Commit already linked in card [{card_id}], skipping.")
+                      if any(link.get("url") == url for link in existing_links):
+                          print(f"Link already exists in card [{card_id}], skipping.")
                           continue
 
-                      commit_entry = f"- [{msg}]({url})"
-                      new_desc = f"{old_desc}\n\n{commit_entry}".strip()
-
+                      # 2. Добавляем новую внешнюю ссылку с текстом коммита
                       payload = {
-                          "description": new_desc,
-                          "text_format_type_id": 1  # Markdown
+                          "url": url,
+                          "description": msg
                       }
 
-                      patch_req = urllib.request.Request(
-                          api_url,
+                      post_req = urllib.request.Request(
+                          links_url,
                           data=json.dumps(payload).encode("utf-8"),
                           headers=headers,
-                          method="PATCH"
+                          method="POST"
                       )
-                      urllib.request.urlopen(patch_req)
-                      print(f"Successfully updated card [{card_id}]")
+                      urllib.request.urlopen(post_req)
+                      print(f"Successfully added link to card [{card_id}]")
 
                   except Exception as e:
-                      print(f"Failed to update card [{card_id}]: {e}")
+                      print(f"Failed to add link to card [{card_id}]: {e}")
           '
