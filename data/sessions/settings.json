@@ -1,8 +1,1 @@
-{
-  "color": "#0047AB",
-  "width": 10,
-  "eraser_width": 80,
-  "webcam_visible": true,
-  "hand": "Любая",
-  "camera_key": "PCIROOT(0)#PCI(0801)#PCI(0004)#USBROOT(0)#USB(3)#USBMI(0)"
-}
+{}

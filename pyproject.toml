@@ -16,3 +16,25 @@ dependencies = [
 
 [tool.uv]
 package = false
+
+[dependency-groups]
+dev = [
+    "pre-commit",
+    "mypy",
+]
+
+[tool.ruff]
+line-length = 88
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP"]
+
+[tool.vulture]
+paths = ["."]
+exclude = [".venv/", "build/", "dist/", "app/CTkScrollableDropdown/"]
+min_confidence = 80
+
+[tool.mypy]
+python_version = "3.12"
+ignore_missing_imports = true

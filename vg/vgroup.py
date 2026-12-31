@@ -25,7 +25,6 @@ class VectorGroup(VectorShape):
     closed: tuple[bool, ...] = field(default_factory=tuple)
     thickness: tuple[int, ...] = field(default_factory=tuple)
 
-    stroke_color: tuple[int, int, int] = (0, 0, 0)
     fill_color: tuple[int, int, int] | None = None
     line_aa: bool = True
 
