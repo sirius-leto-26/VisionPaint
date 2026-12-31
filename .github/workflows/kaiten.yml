@@ -1,0 +1,69 @@
+name: Sync Commit to Kaiten
+on:
+  push:
+
+jobs:
+  update-card-description:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Append commit to Kaiten card description
+        env:
+          KAITEN_TOKEN: ${{ secrets.KAITEN_TOKEN }}
+          KAITEN_DOMAIN: ${{ secrets.KAITEN_DOMAIN }}
+          COMMITS_JSON: ${{ toJson(github.event.commits) }}
+        run: |
+          python3 -c '
+          import os, json, re, urllib.request
+
+          commits = json.loads(os.environ["COMMITS_JSON"])
+          domain = os.environ["KAITEN_DOMAIN"].strip().rstrip("/")
+          token = os.environ["KAITEN_TOKEN"].strip()
+
+          headers = {
+              "Authorization": f"Bearer {token}",
+              "Content-Type": "application/json"
+          }
+
+          for commit in commits:
+              msg = commit.get("message", "").strip()
+              url = commit.get("url", "")
+
+              # Ищем все тикеты формата [12345]
+              card_ids = set(re.findall(r"\[(\d+)\]", msg))
+
+              for card_id in card_ids:
+                  api_url = f"https://{domain}/api/latest/cards/{card_id}"
+
+                  try:
+                      # Получаем текущее описание, чтобы не затереть его
+                      get_req = urllib.request.Request(api_url, headers=headers, method="GET")
+                      with urllib.request.urlopen(get_req) as resp:
+                          card_data = json.loads(resp.read().decode("utf-8"))
+
+                      old_desc = card_data.get("description") or ""
+
+                      # Защита от дублирования при перезапуске
+                      if url in old_desc:
+                          print(f"Commit already linked in card [{card_id}], skipping.")
+                          continue
+
+                      commit_entry = f"- [{msg}]({url})"
+                      new_desc = f"{old_desc}\n\n{commit_entry}".strip()
+
+                      payload = {
+                          "description": new_desc,
+                          "text_format_type_id": 1  # Markdown
+                      }
+
+                      patch_req = urllib.request.Request(
+                          api_url,
+                          data=json.dumps(payload).encode("utf-8"),
+                          headers=headers,
+                          method="PATCH"
+                      )
+                      urllib.request.urlopen(patch_req)
+                      print(f"Successfully updated card [{card_id}]")
+
+                  except Exception as e:
+                      print(f"Failed to update card [{card_id}]: {e}")
+          '
