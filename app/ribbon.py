@@ -1,9 +1,4 @@
-"""Ленточное меню (Ribbon) для VisionPaint.
-
-Содержит вкладки, группы, кнопки и выпадающие списки с поддержкой
-клавиатурной навигации. Шрифт прокидывается через ``font_family``,
-чтобы не зависеть от глобального состояния ``ThemeManager``.
-"""
+"""Ленточное меню (Ribbon) для VisionPaint с поддержкой тем."""
 
 from __future__ import annotations
 
@@ -13,37 +8,29 @@ from collections.abc import Callable
 
 import customtkinter as ctk
 
-# ---------- палитра (согласована с window) ----------
-BG_COLOR = "#000000"          # фон ленты
-TAB_BG = "#0B0E12"            # неактивная вкладка / панель
-TAB_HOVER = "#151B22"         # наведение на вкладку / кнопку
-TAB_ACTIVE = "#0047AB"        # активная вкладка — кобальт
-TAB_TEXT = "#FFFFFF"          # текст вкладок
-GROUP_TITLE_COLOR = "#A8B0BA" # подписи групп
-
-BTN_BG = "#0B0E12"            # фон кнопок
-BTN_HOVER = "#151B22"         # наведение кнопок
-BTN_TEXT = "#FFFFFF"          # текст кнопок
-BTN_BORDER = "#0A3A80"        # рамка кнопок (приглушённый кобальт)
-
-DROPDOWN_BG = "#0B0E12"       # фон выпадающего списка
-DROPDOWN_HOVER = "#151B22"    # наведение выпадающего списка
-DROPDOWN_TEXT = "#FFFFFF"     # текст выпадающего списка
-DROPDOWN_BORDER = "#0A3A80"   # рамка выпадающего списка
-DROPDOWN_BTN = "#0A3A80"      # кнопка-стрелка выпадающего списка
-DROPDOWN_BTN_HOVER = "#0047AB"# кнопка-стрелка при наведении
-
+BG_COLOR = "#111111"
+TAB_BG = "#222222"
+TAB_HOVER = "#2E2E2E"
+TAB_ACTIVE = "#0047AA"
+TAB_TEXT = "#EEEEEE"
+GROUP_TITLE_COLOR = "#BBBBBB"
+BTN_BG = "#222222"
+BTN_HOVER = "#2E2E2E"
+BTN_TEXT = "#EEEEEE"
+BTN_BORDER = "#0A3A80"
+DROPDOWN_BG = "#222222"
+DROPDOWN_HOVER = "#2E2E2E"
+DROPDOWN_TEXT = "#EEEEEE"
+DROPDOWN_BORDER = "#0A3A80"
+DROPDOWN_BTN = "#0A3A80"
+DROPDOWN_BTN_HOVER = "#0047AA"
 BTN_HEIGHT = 32
 FOCUS_BORDER = 2
 FOCUS_COLOR = "#FFFFFF"
 FOCUS_FALLBACK_COLOR = "#3E5A8A"
 
 
-# ---------- валидаторы ----------
-
-
 def validate_positive_number(value: str) -> bool:
-    """True, если value — положительное число (int/float, запятая допустима)."""
     try:
         return float(value.strip().replace(",", ".")) > 0
     except (ValueError, AttributeError):
@@ -51,20 +38,12 @@ def validate_positive_number(value: str) -> bool:
 
 
 def validate_hex_color(value: str) -> bool:
-    """True, если value — hex-цвет #RGB / #RRGGBB / #RRGGBBAA."""
     return bool(
-        re.match(
-            r"^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
-            value.strip(),
-        )
+        re.match(r"^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$", value.strip())
     )
 
 
-# ---------- внутренние helpers ----------
-
-
 def _get_entry(widget):
-    """Возвращает внутренний tk.Entry у CTkComboBox (или None)."""
     entry = getattr(widget, "_entry", None)
     if isinstance(entry, tk.Entry):
         return entry
@@ -78,7 +57,6 @@ def _get_entry(widget):
 
 
 def _focus_target(widget):
-    """Реальный tk-виджет, забирающий фокус."""
     if isinstance(widget, ctk.CTkComboBox):
         entry = _get_entry(widget)
         if entry is not None:
@@ -86,49 +64,69 @@ def _focus_target(widget):
     return getattr(widget, "_canvas", None) or widget
 
 
-# ---------- RibbonGroup ----------
-
-
 class RibbonGroup(ctk.CTkFrame):
-    """Группа виджетов внутри вкладки ленты."""
-
-    def __init__(self, master, title: str, font_family: str | None = None, **kwargs):
-        """Инициализирует группу с подписью и контейнером виджетов.
-
-        Args:
-            master: Родительский виджет.
-            title: Подпись группы.
-            font_family: Имя семейства шрифта для всех виджетов группы.
-            **kwargs: Дополнительные аргументы для ``CTkFrame``.
-        """
+    def __init__(
+        self,
+        master,
+        title: str,
+        font_family: str | None = None,
+        theme: dict | None = None,
+        **kwargs,
+    ):
         super().__init__(master, fg_color="transparent", height=54, **kwargs)
         self.font_family = font_family
+        self.theme = theme or {}
+        t = self.theme
         self.title_label = ctk.CTkLabel(
             self,
             text=title,
             font=ctk.CTkFont(family=font_family, size=9, weight="bold"),
-            text_color=GROUP_TITLE_COLOR,
+            text_color=t.get("secondary_text", GROUP_TITLE_COLOR),
             height=14,
         )
         self.title_label.pack(side="bottom", padx=4, pady=(0, 2))
         self.buttons: list[ctk.CTkButton] = []
-        self.widgets: list = []  # все фокусируемые виджеты в порядке добавления
+        self.widgets: list = []
+
+    def _apply_theme_to_widgets(self, t: dict) -> None:
+        self.theme = t
+        self.title_label.configure(
+            text_color=t.get("secondary_text", GROUP_TITLE_COLOR)
+        )
+        for w in self.widgets:
+            if isinstance(w, ctk.CTkButton):
+                w.configure(
+                    fg_color=t.get("control_bg", BTN_BG),
+                    hover_color=t.get("control_hover", BTN_HOVER),
+                    text_color=t.get("primary_text", BTN_TEXT),
+                    border_color=t.get("border", BTN_BORDER),
+                )
+            elif isinstance(w, ctk.CTkOptionMenu):
+                w.configure(
+                    fg_color=t.get("control_bg", DROPDOWN_BG),
+                    button_color=t.get("accent", DROPDOWN_BTN),
+                    button_hover_color=t.get("accent", DROPDOWN_BTN_HOVER),
+                    text_color=t.get("primary_text", DROPDOWN_TEXT),
+                    dropdown_fg_color=t.get("dropdown_bg", DROPDOWN_BG),
+                    dropdown_hover_color=t.get("dropdown_hover", DROPDOWN_HOVER),
+                    dropdown_text_color=t.get("primary_text", DROPDOWN_TEXT),
+                )
+            elif isinstance(w, ctk.CTkComboBox):
+                w.configure(
+                    fg_color=t.get("control_bg", DROPDOWN_BG),
+                    button_color=t.get("accent", DROPDOWN_BTN),
+                    button_hover_color=t.get("accent", DROPDOWN_BTN_HOVER),
+                    text_color=t.get("primary_text", DROPDOWN_TEXT),
+                    border_color=t.get("border", DROPDOWN_BORDER),
+                    dropdown_fg_color=t.get("dropdown_bg", DROPDOWN_BG),
+                    dropdown_hover_color=t.get("dropdown_hover", DROPDOWN_HOVER),
+                    dropdown_text_color=t.get("primary_text", DROPDOWN_TEXT),
+                )
 
     def add_button(
         self, text: str, command, width: int = 80, height: int = BTN_HEIGHT, **kwargs
     ) -> ctk.CTkButton:
-        """Добавляет кнопку в группу.
-
-        Args:
-            text: Надпись на кнопке.
-            command: Колбэк, вызываемый по нажатию.
-            width: Ширина кнопки.
-            height: Высота кнопки.
-            **kwargs: Дополнительные аргументы для ``CTkButton``.
-
-        Returns:
-            Созданная кнопка.
-        """
+        t = self.theme
         btn = ctk.CTkButton(
             self,
             text=text,
@@ -136,11 +134,11 @@ class RibbonGroup(ctk.CTkFrame):
             height=height,
             corner_radius=6,
             font=ctk.CTkFont(family=self.font_family, size=11),
-            fg_color=BTN_BG,
-            hover_color=BTN_HOVER,
-            text_color=BTN_TEXT,
+            fg_color=t.get("control_bg", BTN_BG),
+            hover_color=t.get("control_hover", BTN_HOVER),
+            text_color=t.get("primary_text", BTN_TEXT),
             border_width=1,
-            border_color=BTN_BORDER,
+            border_color=t.get("border", BTN_BORDER),
             **kwargs,
         )
         btn.configure(command=command)
@@ -159,27 +157,15 @@ class RibbonGroup(ctk.CTkFrame):
         validate: Callable[[str], bool] | None = None,
         apply_on_enter: bool = False,
     ):
-        """Добавляет выпадающий список в группу.
-
-        ``editable=True`` создаёт ``CTkComboBox`` (ручной ввод),
-        ``editable=False`` — ``CTkOptionMenu`` (только выбор из списка).
-
-        Args:
-            values: Значения списка.
-            command: Колбэк, вызываемый при изменении значения.
-            width: Ширина виджета.
-            height: Высота виджета.
-            editable: Разрешить ручной ввод.
-            validate: Необязательный валидатор; если возвращает ``False``,
-                ``command`` не вызывается.
-            apply_on_enter: При ручном вводе применять значение только по
-                Enter (выбор из списка применяется сразу).
-
-        Returns:
-            Созданный виджет (``CTkComboBox`` или ``CTkOptionMenu``).
-        """
         var = ctk.StringVar(value=values[0] if values else "")
-
+        t = self.theme
+        fg = t.get("control_bg", DROPDOWN_BG)
+        border = t.get("border", DROPDOWN_BORDER)
+        btn_bg = t.get("accent", DROPDOWN_BTN)
+        btn_hover = t.get("accent", DROPDOWN_BTN_HOVER)
+        text = t.get("primary_text", DROPDOWN_TEXT)
+        dd_bg = t.get("dropdown_bg", DROPDOWN_BG)
+        dd_hover = t.get("dropdown_hover", DROPDOWN_HOVER)
         if editable:
             try:
                 widget = ctk.CTkComboBox(
@@ -191,18 +177,17 @@ class RibbonGroup(ctk.CTkFrame):
                     font=ctk.CTkFont(family=self.font_family, size=11),
                     corner_radius=6,
                     border_width=1,
-                    border_color=DROPDOWN_BORDER,
-                    fg_color=DROPDOWN_BG,
-                    button_color=DROPDOWN_BTN,
-                    button_hover_color=DROPDOWN_BTN_HOVER,
-                    text_color=DROPDOWN_TEXT,
-                    dropdown_fg_color=DROPDOWN_BG,
-                    dropdown_hover_color=DROPDOWN_HOVER,
-                    dropdown_text_color=DROPDOWN_TEXT,
+                    border_color=border,
+                    fg_color=fg,
+                    button_color=btn_bg,
+                    button_hover_color=btn_hover,
+                    text_color=text,
+                    dropdown_fg_color=dd_bg,
+                    dropdown_hover_color=dd_hover,
+                    dropdown_text_color=text,
                     state="normal",
                 )
             except TypeError:
-                # старые версии CTk без state=...
                 widget = ctk.CTkComboBox(
                     self,
                     values=values,
@@ -212,14 +197,14 @@ class RibbonGroup(ctk.CTkFrame):
                     font=ctk.CTkFont(family=self.font_family, size=11),
                     corner_radius=6,
                     border_width=1,
-                    border_color=DROPDOWN_BORDER,
-                    fg_color=DROPDOWN_BG,
-                    button_color=DROPDOWN_BTN,
-                    button_hover_color=DROPDOWN_BTN_HOVER,
-                    text_color=DROPDOWN_TEXT,
-                    dropdown_fg_color=DROPDOWN_BG,
-                    dropdown_hover_color=DROPDOWN_HOVER,
-                    dropdown_text_color=DROPDOWN_TEXT,
+                    border_color=border,
+                    fg_color=fg,
+                    button_color=btn_bg,
+                    button_hover_color=btn_hover,
+                    text_color=text,
+                    dropdown_fg_color=dd_bg,
+                    dropdown_hover_color=dd_hover,
+                    dropdown_text_color=text,
                 )
         else:
             widget = ctk.CTkOptionMenu(
@@ -230,17 +215,16 @@ class RibbonGroup(ctk.CTkFrame):
                 height=height,
                 font=ctk.CTkFont(family=self.font_family, size=11),
                 corner_radius=6,
-                fg_color=DROPDOWN_BG,
-                button_color=DROPDOWN_BTN,
-                button_hover_color=DROPDOWN_BTN_HOVER,
-                text_color=DROPDOWN_TEXT,
-                dropdown_fg_color=DROPDOWN_BG,
-                dropdown_hover_color=DROPDOWN_HOVER,
-                dropdown_text_color=DROPDOWN_TEXT,
+                fg_color=fg,
+                button_color=btn_bg,
+                button_hover_color=btn_hover,
+                text_color=text,
+                dropdown_fg_color=dd_bg,
+                dropdown_hover_color=dd_hover,
+                dropdown_text_color=text,
             )
-
         widget.pack(side="left", padx=4, pady=(4, 0), anchor="n")
-        widget.widget = widget  # compat: g.add_dropdown(...).widget.set(...)
+        widget.widget = widget
         widget._ribbon_var = var
         widget._ribbon_validate = validate
         widget._ribbon_command = command
@@ -255,7 +239,6 @@ class RibbonGroup(ctk.CTkFrame):
             try:
                 command(val)
             except Exception:
-                # не глотаем молча — печатаем в stderr
                 import traceback
 
                 traceback.print_exc()
@@ -263,14 +246,10 @@ class RibbonGroup(ctk.CTkFrame):
         if editable:
             entry = _get_entry(widget)
             if entry is not None:
-                # 1) Живой ввод: читаем напрямую из entry на KeyRelease.
                 if not apply_on_enter:
                     entry.bind(
-                        "<KeyRelease>",
-                        lambda e, en=entry: _apply(en.get()),
-                        add="+",
+                        "<KeyRelease>", lambda e, en=entry: _apply(en.get()), add="+"
                     )
-                # 2) Enter — принудительное применение (полезно при apply_on_enter=True).
                 entry.bind(
                     "<Return>",
                     lambda e, en=entry: (_apply(en.get()), "break")[1],
@@ -282,11 +261,8 @@ class RibbonGroup(ctk.CTkFrame):
                     add="+",
                 )
 
-            # 3) Выбор из выпадающего списка — через trace.
             def _on_trace(*_):
                 if apply_on_enter:
-                    # ручной ввод применяется только по Enter,
-                    # но выбор из списка (set значения) — сразу
                     if var.get() in values:
                         _apply(var.get())
                     return
@@ -294,117 +270,80 @@ class RibbonGroup(ctk.CTkFrame):
 
             var.trace_add("write", _on_trace)
         else:
-            # OptionMenu: значение меняется только через список → trace достаточно.
             var.trace_add("write", lambda *_: _apply(var.get()))
-
         self.widgets.append(widget)
         return widget
 
 
-# ---------- RibbonTab ----------
-
-
 class RibbonTab(ctk.CTkFrame):
-    """Вкладка ленты, содержащая группы виджетов."""
-
-    def __init__(self, master, title: str, font_family: str | None = None, **kwargs):
-        """Инициализирует вкладку.
-
-        Args:
-            master: Родительский виджет.
-            title: Название вкладки.
-            font_family: Имя семейства шрифта для вложенных групп.
-            **kwargs: Дополнительные аргументы для ``CTkFrame``.
-        """
+    def __init__(
+        self,
+        master,
+        title: str,
+        font_family: str | None = None,
+        theme: dict | None = None,
+        **kwargs,
+    ):
         super().__init__(master, fg_color="transparent", **kwargs)
         self.title = title
         self.font_family = font_family
+        self.theme = theme or {}
         self.groups: list[RibbonGroup] = []
 
     def add_group(self, title: str) -> RibbonGroup:
-        """Создаёт и добавляет группу во вкладку.
-
-        Args:
-            title: Подпись группы.
-
-        Returns:
-            Созданная группа.
-        """
-        grp = RibbonGroup(self, title, font_family=self.font_family)
+        grp = RibbonGroup(self, title, font_family=self.font_family, theme=self.theme)
         grp.pack(side="left", padx=(6, 0), pady=2, fill="y")
         self.groups.append(grp)
         return grp
 
 
-# ---------- RibbonUI ----------
-
-
 class RibbonUI(ctk.CTkFrame):
-    """Ленточное меню с вкладками, группами и клавиатурной навигацией."""
-
-    def __init__(self, master, font_family: str | None = None, **kwargs):
-        """Инициализирует ленту.
-
-        Args:
-            master: Родительский виджет.
-            font_family: Имя семейства шрифта для всех элементов ленты.
-            **kwargs: Дополнительные аргументы для ``CTkFrame``.
-        """
+    def __init__(
+        self,
+        master,
+        font_family: str | None = None,
+        theme: dict | None = None,
+        **kwargs,
+    ):
         super().__init__(
-            master,
-            fg_color=BG_COLOR,
-            height=100,
-            corner_radius=0,
-            **kwargs,
+            master, fg_color=BG_COLOR, height=100, corner_radius=0, **kwargs
         )
         self.font_family = font_family
+        self.theme = dict(theme) if theme else {}
         self.pack_propagate(False)
-
         self.tabs: dict[str, RibbonTab] = {}
         self._tab_order: list[str] = []
         self._focusables: list = []
         self._focusables_dirty: bool = True
-
-        self.tab_bar = ctk.CTkFrame(self, fg_color=BG_COLOR, height=32)
+        self.tab_bar = ctk.CTkFrame(
+            self, fg_color=self.theme.get("app_bg", BG_COLOR), height=32
+        )
         self.tab_bar.pack(fill="x", padx=8, pady=(4, 0))
         self.tab_bar.pack_propagate(False)
-
         self.content = ctk.CTkFrame(self, fg_color="transparent", height=60)
         self.content.pack(fill="both", expand=True, padx=8, pady=(0, 4))
-
         self.active: RibbonTab | None = None
 
-    # ---------- публичный API ----------
-
     def add_tab(self, name: str) -> RibbonTab:
-        """Добавляет вкладку с указанным названием.
-
-        Если вкладка с таким именем уже существует, возвращает её.
-
-        Args:
-            name: Название вкладки.
-
-        Returns:
-            Созданная или существующая вкладка.
-        """
         existing = self.tabs.get(name)
         if existing is not None:
             return existing
-
-        tab = RibbonTab(self.content, name, font_family=self.font_family)
+        tab = RibbonTab(
+            self.content, name, font_family=self.font_family, theme=self.theme
+        )
         tab.place(relx=0, rely=0, relwidth=1, relheight=1)
         tab.lower()
         self.tabs[name] = tab
         self._tab_order.append(name)
-
+        t = self.theme
         btn = ctk.CTkButton(
             self.tab_bar,
             text=name,
             width=96,
             height=28,
-            fg_color=TAB_BG,
-            hover_color=TAB_HOVER,
-            text_color=TAB_TEXT,
+            fg_color=t.get("panel_bg", TAB_BG),
+            hover_color=t.get("control_hover", TAB_HOVER),
+            text_color=t.get("primary_text", TAB_TEXT),
             corner_radius=6,
             border_width=0,
             font=ctk.CTkFont(family=self.font_family, size=11),
@@ -413,37 +352,55 @@ class RibbonUI(ctk.CTkFrame):
         btn.pack(side="left", padx=(0, 6))
         tab.button = btn
         self._bind_tab_button(btn, name)
-
         if self.active is None:
             self.select(name)
         return tab
 
     def select(self, name: str):
-        """Делает вкладку активной.
-
-        Args:
-            name: Название вкладки.
-        """
         new = self.tabs.get(name)
         if new is None or new is self.active:
             return
+        t = self.theme
         if self.active is not None:
-            self.active.button.configure(fg_color=TAB_BG, text_color=TAB_TEXT)
+            self.active.button.configure(
+                fg_color=t.get("panel_bg", TAB_BG),
+                text_color=t.get("primary_text", TAB_TEXT),
+            )
             self._set_takefocus(self.active.button, False)
         self.active = new
-        new.button.configure(fg_color=TAB_ACTIVE, text_color="white")
+        new.button.configure(
+            fg_color=t.get("accent", TAB_ACTIVE),
+            text_color=t.get("primary_text", TAB_TEXT),
+        )
         self._set_takefocus(new.button, True)
         new.lift()
         self._focusables_dirty = True
 
     def get_tab(self, name: str) -> RibbonTab | None:
-        """Возвращает вкладку по названию или ``None``."""
         return self.tabs.get(name)
 
-    # ---------- фокус ----------
+    def apply_theme(self, theme: dict) -> None:
+        self.theme = dict(theme) if theme else {}
+        t = self.theme
+        self.configure(fg_color=t.get("app_bg", BG_COLOR))
+        self.tab_bar.configure(fg_color=t.get("app_bg", BG_COLOR))
+        self.content.configure(fg_color="transparent")
+        for tab in self.tabs.values():
+            tab.configure(fg_color="transparent")
+            tab.theme = t
+            for grp in tab.groups:
+                grp._apply_theme_to_widgets(t)
+            if hasattr(tab, "button"):
+                active = tab is self.active
+                tab.button.configure(
+                    fg_color=t.get("accent", TAB_ACTIVE)
+                    if active
+                    else t.get("panel_bg", TAB_BG),
+                    hover_color=t.get("control_hover", TAB_HOVER),
+                    text_color=t.get("primary_text", TAB_TEXT),
+                )
 
     def _ensure_focusables(self):
-        """Пересобирает список фокусируемых виджетов активной вкладки."""
         if not self._focusables_dirty:
             return
         self._focusables = []
@@ -457,14 +414,11 @@ class RibbonUI(ctk.CTkFrame):
         self._focusables_dirty = False
 
     def _set_takefocus(self, widget, value: bool):
-        """Устанавливает ``-takefocus`` для виджета и его внутренних частей."""
-        # Обёртка-фрейм никогда не фокусируется
         if hasattr(widget, "_canvas") or hasattr(widget, "_entry"):
             try:
                 widget.tk.call(widget._w, "configure", "-takefocus", 0)
             except Exception:
                 pass
-
         if isinstance(widget, ctk.CTkComboBox):
             entry = _get_entry(widget)
             if entry is not None:
@@ -475,7 +429,6 @@ class RibbonUI(ctk.CTkFrame):
                 except Exception:
                     pass
             return
-
         target = _focus_target(widget)
         try:
             target.tk.call(target._w, "configure", "-takefocus", 1 if value else 0)
@@ -486,8 +439,6 @@ class RibbonUI(ctk.CTkFrame):
                 pass
 
     def _set_focus_visual(self, w, on: bool):
-        """Включает/выключает визуальную подсветку фокуса на виджете."""
-        # Кнопки и ComboBox поддерживают border_width
         if isinstance(w, (ctk.CTkButton, ctk.CTkComboBox)):
             try:
                 w.configure(
@@ -496,8 +447,6 @@ class RibbonUI(ctk.CTkFrame):
             except Exception:
                 pass
             return
-
-        # CTkOptionMenu — border_width не поддерживает, фолбэк на fg_color
         if isinstance(w, ctk.CTkOptionMenu):
             try:
                 w.configure(
@@ -518,7 +467,6 @@ class RibbonUI(ctk.CTkFrame):
                 pass
 
     def _bind_tab_button(self, btn, name: str):
-        """Привязывает клавиатурные обработчики к кнопке вкладки."""
         self._set_takefocus(btn, False)
         btn.bind("<Left>", lambda e, n=name: self._tab_step(n, -1))
         btn.bind("<Right>", lambda e, n=name: self._tab_step(n, +1))
@@ -534,25 +482,20 @@ class RibbonUI(ctk.CTkFrame):
         btn.bind("<FocusOut>", lambda e, b=btn: self._set_focus_visual(b, False))
 
     def _bind_content_widget(self, w):
-        """Привязывает клавиатурные обработчики к виджету содержимого."""
         self._set_takefocus(w, False)
         is_combo = isinstance(w, ctk.CTkComboBox)
-
         if is_combo:
-            # НЕ вешаем стрелки/Enter/space — они нужны для ручного ввода.
             targets = [w]
             entry = _get_entry(w)
             if entry is not None:
                 targets.append(entry)
-
-            for t in targets:
-                t.bind("<Tab>", lambda e, w=w: self._cycle(w, +1))
-                t.bind("<Shift-Tab>", lambda e, w=w: self._cycle(w, -1))
-                t.bind("<Escape>", lambda e: self._clear_focus())
-                t.bind("<FocusIn>", lambda e, w=w: self._set_focus_visual(w, True))
-                t.bind("<FocusOut>", lambda e, w=w: self._set_focus_visual(w, False))
+            for tgt in targets:
+                tgt.bind("<Tab>", lambda e, w=w: self._cycle(w, +1))
+                tgt.bind("<Shift-Tab>", lambda e, w=w: self._cycle(w, -1))
+                tgt.bind("<Escape>", lambda e: self._clear_focus())
+                tgt.bind("<FocusIn>", lambda e, w=w: self._set_focus_visual(w, True))
+                tgt.bind("<FocusOut>", lambda e, w=w: self._set_focus_visual(w, False))
         else:
-            # Кнопки и CTkOptionMenu — полная навигация
             w.bind("<Left>", lambda e, w=w: self._content_step(w, -1))
             w.bind("<Right>", lambda e, w=w: self._content_step(w, +1))
             w.bind("<Up>", lambda e: self._focus_active_tab_button())
@@ -567,7 +510,6 @@ class RibbonUI(ctk.CTkFrame):
             w.bind("<FocusOut>", lambda e, w=w: self._set_focus_visual(w, False))
 
     def _focus(self, w):
-        """Переводит фокус на виджет (для ComboBox — на внутренний entry)."""
         try:
             target = _focus_target(w)
             target.focus_set()
@@ -580,17 +522,13 @@ class RibbonUI(ctk.CTkFrame):
             pass
 
     def _clear_focus(self):
-        """Снимает фокус с текущего виджета ленты."""
         try:
             self.winfo_toplevel().focus_set()
         except Exception:
             pass
         return "break"
 
-    # ---------- навигация ----------
-
     def _cycle_list(self):
-        """Возвращает список виджетов для циклического обхода по Tab."""
         items = []
         if self.active is not None:
             items.append(self.active.button)
@@ -598,7 +536,6 @@ class RibbonUI(ctk.CTkFrame):
         return items
 
     def _cycle(self, w, direction: int):
-        """Переводит фокус на следующий/предыдущий виджет по Tab."""
         self._ensure_focusables()
         items = self._cycle_list()
         if not items:
@@ -612,7 +549,6 @@ class RibbonUI(ctk.CTkFrame):
         return "break"
 
     def _content_step(self, w, direction: int):
-        """Переводит фокус между виджетами содержимого по стрелкам."""
         self._ensure_focusables()
         if not self._focusables:
             return "break"
@@ -625,7 +561,6 @@ class RibbonUI(ctk.CTkFrame):
         return "break"
 
     def _tab_step(self, name: str, direction: int):
-        """Переключает активную вкладку по стрелкам влево/вправо."""
         if not self._tab_order:
             return "break"
         try:
@@ -639,26 +574,22 @@ class RibbonUI(ctk.CTkFrame):
         return "break"
 
     def _focus_first_content(self):
-        """Переводит фокус на первый виджет активной вкладки."""
         self._ensure_focusables()
         if self._focusables:
             self._focus(self._focusables[0])
         return "break"
 
     def _focus_active_tab_button(self):
-        """Переводит фокус на кнопку активной вкладки."""
         if self.active is not None:
             self._focus(self.active.button)
         return "break"
 
     def _activate_tab(self, name: str):
-        """Активирует вкладку и переводит фокус на её кнопку."""
         self.select(name)
         self._focus(self.tabs[name].button)
         return "break"
 
     def _invoke(self, w):
-        """Вызывает действие виджета (кнопка / открытие списка OptionMenu)."""
         if isinstance(w, ctk.CTkButton):
             cmd = getattr(w, "_command", None)
             if callable(cmd):
