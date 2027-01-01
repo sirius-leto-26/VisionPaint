@@ -1,13 +1,13 @@
-from .storage import from_dict, load, save, to_dict
-from .template import MaskTemplate
-from .vbezier import VectorCubicBezier
-from .vellipse import VectorEllipse
-from .vgroup import VectorGroup
-from .vline import VectorLine
-from .vmask import VectorMask
-from .vpoint import VectorPoint
-from .vpolygon import VectorPolygon
-from .vshape import VectorShape
+from vg.storage import from_dict, load, save, to_dict
+from vg.template import MaskTemplate
+from vg.vbezier import VectorCubicBezier
+from vg.vellipse import VectorEllipse
+from vg.vgroup import VectorGroup
+from vg.vline import VectorLine
+from vg.vmask import VectorMask
+from vg.vpoint import VectorPoint
+from vg.vpolygon import VectorPolygon
+from vg.vshape import VectorShape
 
 __all__ = [
     "MaskTemplate",

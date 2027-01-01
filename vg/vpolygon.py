@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .vline import VectorLine
+from vg.vline import VectorLine
 
 
 @dataclass

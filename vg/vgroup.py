@@ -7,11 +7,11 @@ from dataclasses import dataclass, field
 import cv2
 import numpy as np
 
-from .vbezier import VectorCubicBezier
-from .vellipse import VectorEllipse
-from .vline import VectorLine
-from .vpolygon import VectorPolygon
-from .vshape import VectorShape
+from vg.vbezier import VectorCubicBezier
+from vg.vellipse import VectorEllipse
+from vg.vline import VectorLine
+from vg.vpolygon import VectorPolygon
+from vg.vshape import VectorShape
 
 Point = tuple[float, float]
 Path = Sequence[Point]
@@ -25,7 +25,6 @@ class VectorGroup(VectorShape):
     closed: tuple[bool, ...] = field(default_factory=tuple)
     thickness: tuple[int, ...] = field(default_factory=tuple)
 
-    fill_color: tuple[int, int, int] | None = None
     line_aa: bool = True
 
     def _compute_points(self) -> np.ndarray:
@@ -50,13 +49,14 @@ class VectorGroup(VectorShape):
                 dtype=np.int32,
             )
             if len(coords) == 1:
-                cv2.circle(image, tuple(coords[0]), max(1, th // 2), 255, -1)
+                center = (int(coords[0, 0]), int(coords[0, 1]))
+                cv2.circle(image, center, max(1, th // 2), (255,), -1)
             else:
                 cv2.polylines(
                     image,
                     [coords],
                     bool(is_closed),
-                    255,
+                    (255,),
                     int(th),
                     cv2.LINE_AA if self.line_aa else 8,
                 )

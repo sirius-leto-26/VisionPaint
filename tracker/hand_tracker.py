@@ -106,7 +106,10 @@ class HandTracker:
             capture.set(cv2.CAP_PROP_FRAME_WIDTH, self.width)
             capture.set(cv2.CAP_PROP_FRAME_HEIGHT, self.height)
             if not capture.isOpened():
-                self.error = "Не удалось открыть камеру. Проверьте подключение и доступ к камере."
+                self.error = (
+                    "Не удалось открыть камеру. "
+                    "Проверьте подключение и доступ к камере."
+                )
                 return
             detector = GestureDetector()
             mp_hands = mp.solutions.hands

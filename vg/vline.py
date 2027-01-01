@@ -4,8 +4,8 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from .vpoint import VectorPoint
-from .vshape import VectorShape
+from vg.vpoint import VectorPoint
+from vg.vshape import VectorShape
 
 
 @dataclass

@@ -26,6 +26,8 @@ dev = [
 [tool.ruff]
 line-length = 88
 target-version = "py312"
+force-exclude = true
+exclude = ["app/CTkScrollableDropdown"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP"]
@@ -38,3 +40,8 @@ min_confidence = 80
 [tool.mypy]
 python_version = "3.12"
 ignore_missing_imports = true
+exclude = ["^app/CTkScrollableDropdown/"]
+
+[[tool.mypy.overrides]]
+module = ["app.CTkScrollableDropdown.*"]
+ignore_errors = true

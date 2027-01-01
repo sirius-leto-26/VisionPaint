@@ -2,12 +2,12 @@ import json
 from pathlib import Path
 from typing import Any, TypeVar
 
-from .vbezier import VectorCubicBezier
-from .vellipse import VectorEllipse
-from .vgroup import VectorGroup
-from .vline import VectorLine
-from .vpoint import VectorPoint
-from .vpolygon import VectorPolygon
+from vg.vbezier import VectorCubicBezier
+from vg.vellipse import VectorEllipse
+from vg.vgroup import VectorGroup
+from vg.vline import VectorLine
+from vg.vpoint import VectorPoint
+from vg.vpolygon import VectorPolygon
 
 T = TypeVar("T")
 

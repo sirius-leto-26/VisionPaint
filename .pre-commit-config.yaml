@@ -40,3 +40,5 @@ repos:
         entry: uv run mypy
         language: system
         types: [python]
+        pass_filenames: false
+        args: ["--config-file=pyproject.toml", "--explicit-package-bases", "."]

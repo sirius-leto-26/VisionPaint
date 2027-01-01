@@ -1,5 +1,6 @@
-import json, math
+import json
 from pathlib import Path
+
 
 def is_ellipse(points, tol=0.02):
     xs = [p["x"] for p in points]
@@ -14,8 +15,10 @@ def is_ellipse(points, tol=0.02):
             return None
     return cx, cy, rx, ry
 
+
 for path in sorted(Path("data/templates").glob("*.json")):
     data = json.loads(path.read_text(encoding="utf-8"))
+
     def walk(node):
         if node.get("type") == "VectorPolygon":
             pts = node.get("points", [])
@@ -25,4 +28,5 @@ for path in sorted(Path("data/templates").glob("*.json")):
                     print(path.name, "эллипс:", res, f"({len(pts)} точек)")
         for c in node.get("children", []) or []:
             walk(c)
+
     walk(data["params"])

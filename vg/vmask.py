@@ -36,21 +36,21 @@ class VectorMask:
     def shape(self):
         return self.data.shape
 
-    def iou(self, other: "VectorMask") -> float:
+    def iou(self, other: VectorMask) -> float:
         b = other.data
         a = _match_shape(self.data, b)
         inter = int(np.logical_and(a, b).sum())
         union = int(np.logical_or(a, b).sum())
         return float(inter / union) if union else 0.0
 
-    def dice(self, other: "VectorMask") -> float:
+    def dice(self, other: VectorMask) -> float:
         b = other.data
         a = _match_shape(self.data, b)
         inter = int(np.logical_and(a, b).sum())
         denom = int(a.sum()) + int(b.sum())
         return float(2 * inter / denom) if denom else 0.0
 
-    def tolerant_scores(self, other: "VectorMask", tolerance: int = 14):
+    def tolerant_scores(self, other: VectorMask, tolerance: int = 14):
         b = other.data
         a = _match_shape(self.data, b)
         sa, sb = int(a.sum()), int(b.sum())

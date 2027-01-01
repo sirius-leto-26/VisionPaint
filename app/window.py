@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from tkinter import filedialog, messagebox
+from typing import Any
 
 import customtkinter as ctk
 import cv2
@@ -241,19 +242,23 @@ class StartupWindow(ctk.CTk):
         ctk.CTkLabel(
             header,
             text="✳",
-            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY, size=30, weight="normal"),
+            font=ctk.CTkFont(
+                family=CUSTOM_FONT_FAMILY or "Arial", size=30, weight="normal"
+            ),
             text_color=theme["accent"],
         ).pack()
         ctk.CTkLabel(
             header,
             text="VisionPaint",
-            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY, size=30, weight="normal"),
+            font=ctk.CTkFont(
+                family=CUSTOM_FONT_FAMILY or "Arial", size=30, weight="normal"
+            ),
             text_color=theme["primary_text"],
         ).pack(pady=(5, 5))
         ctk.CTkLabel(
             header,
             text="Выберите, как хотите рисовать сегодня",
-            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY, size=14),
+            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY or "Arial", size=14),
             text_color=theme["secondary_text"],
         ).pack()
 
@@ -268,7 +273,10 @@ class StartupWindow(ctk.CTk):
             0,
             "✎",
             "Свободный рисунок",
-            "Рисуйте без ограничений: создавайте свои идеи, экспериментируйте с цветами и управляйте кистью движением руки.",
+            (
+                "Рисуйте без ограничений: создавайте свои идеи, "
+                "экспериментируйте с цветами и управляйте кистью движением руки."
+            ),
             "Начать рисовать",
             theme["control_bg"],
             theme["accent"],
@@ -279,7 +287,10 @@ class StartupWindow(ctk.CTk):
             1,
             "◇",
             "Тренировка",
-            "Выполняйте задания с фигурами и узорами, проверяйте точность рисунка и улучшайте свои результаты.",
+            (
+                "Выполняйте задания с фигурами и узорами, "
+                "проверяйте точность рисунка и улучшайте свои результаты."
+            ),
             "Играть",
             theme["control_bg"],
             "#48B984",
@@ -311,18 +322,22 @@ class StartupWindow(ctk.CTk):
             corner_radius=20,
             fg_color=background,
             text_color=accent,
-            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY, size=38, weight="normal"),
+            font=ctk.CTkFont(
+                family=CUSTOM_FONT_FAMILY or "Arial", size=38, weight="normal"
+            ),
         ).pack(anchor="w", padx=26, pady=(28, 22))
         ctk.CTkLabel(
             card,
             text=title,
-            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY, size=21, weight="normal"),
+            font=ctk.CTkFont(
+                family=CUSTOM_FONT_FAMILY or "Arial", size=21, weight="normal"
+            ),
             text_color=theme["primary_text"],
         ).pack(anchor="w", padx=26)
         ctk.CTkLabel(
             card,
             text=description,
-            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY, size=13),
+            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY or "Arial", size=13),
             text_color=theme["secondary_text"],
             justify="left",
             wraplength=330,
@@ -335,7 +350,9 @@ class StartupWindow(ctk.CTk):
             fg_color=accent,
             hover_color=accent,
             text_color=theme["primary_text"],
-            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY, size=13, weight="normal"),
+            font=ctk.CTkFont(
+                family=CUSTOM_FONT_FAMILY or "Arial", size=13, weight="normal"
+            ),
             command=lambda: self._choose_mode(mode),
         ).pack(fill="x", padx=26, pady=(0, 26))
 
@@ -368,13 +385,15 @@ class SettingsDialog(ctk.CTkToplevel):
         ctk.CTkLabel(
             header,
             text="Настройки",
-            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY, size=20, weight="normal"),
+            font=ctk.CTkFont(
+                family=CUSTOM_FONT_FAMILY or "Arial", size=20, weight="normal"
+            ),
             text_color=self.theme["primary_text"],
         ).grid(row=0, column=0, sticky="w")
         ctk.CTkLabel(
             header,
             text="Изменения применяются после нажатия «Сохранить»",
-            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY, size=11),
+            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY or "Arial", size=11),
             text_color=self.theme["secondary_text"],
         ).grid(row=1, column=0, sticky="w", pady=(2, 0))
 
@@ -402,7 +421,7 @@ class SettingsDialog(ctk.CTkToplevel):
             fg_color=self.theme["control_bg"],
             hover_color=self.theme["control_hover"],
             text_color=self.theme["primary_text"],
-            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY, size=12),
+            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY or "Arial", size=12),
             command=self._on_cancel,
         ).grid(row=0, column=0, sticky="e", padx=(0, 8))
         ctk.CTkButton(
@@ -413,7 +432,9 @@ class SettingsDialog(ctk.CTkToplevel):
             fg_color=self.theme["accent"],
             hover_color=self.theme["accent"],
             text_color=self.theme["primary_text"],
-            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY, size=12, weight="bold"),
+            font=ctk.CTkFont(
+                family=CUSTOM_FONT_FAMILY or "Arial", size=12, weight="bold"
+            ),
             command=self._on_save_close,
         ).grid(row=0, column=1, sticky="e")
         self.after(50, self._grab_focus)
@@ -430,7 +451,9 @@ class SettingsDialog(ctk.CTkToplevel):
         ctk.CTkLabel(
             parent,
             text=text,
-            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY, size=10, weight="bold"),
+            font=ctk.CTkFont(
+                family=CUSTOM_FONT_FAMILY or "Arial", size=10, weight="bold"
+            ),
             text_color=self.theme["subtle_text"],
         ).grid(row=row, column=0, sticky="w", padx=16, pady=(14, 4))
 
@@ -443,7 +466,7 @@ class SettingsDialog(ctk.CTkToplevel):
             variable=self.theme_var,
             height=36,
             corner_radius=9,
-            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY, size=12),
+            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY or "Arial", size=12),
             fg_color=self.theme["control_bg"],
             button_color=self.theme["accent"],
             button_hover_color=self.theme["accent"],
@@ -463,7 +486,7 @@ class SettingsDialog(ctk.CTkToplevel):
         ctk.CTkLabel(
             frame,
             text="Цвет",
-            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY, size=11),
+            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY or "Arial", size=11),
             text_color=self.theme["secondary_text"],
         ).grid(row=0, column=0, sticky="w")
         current_name = next(
@@ -481,7 +504,7 @@ class SettingsDialog(ctk.CTkToplevel):
             variable=self.color_var,
             height=34,
             corner_radius=9,
-            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY, size=11),
+            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY or "Arial", size=11),
             fg_color=self.theme["control_bg"],
             button_color=self.theme["accent"],
             button_hover_color=self.theme["accent"],
@@ -494,7 +517,7 @@ class SettingsDialog(ctk.CTkToplevel):
         ctk.CTkLabel(
             frame,
             text="Толщина кисти, px",
-            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY, size=11),
+            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY or "Arial", size=11),
             text_color=self.theme["secondary_text"],
         ).grid(row=0, column=1, sticky="w")
         self.width_var = ctk.StringVar(value=str(self.master_window.current_width))
@@ -503,7 +526,7 @@ class SettingsDialog(ctk.CTkToplevel):
             textvariable=self.width_var,
             height=34,
             corner_radius=9,
-            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY, size=11),
+            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY or "Arial", size=11),
             fg_color=self.theme["control_bg"],
             text_color=self.theme["primary_text"],
             border_color=self.theme["border"],
@@ -512,7 +535,7 @@ class SettingsDialog(ctk.CTkToplevel):
         ctk.CTkLabel(
             frame,
             text="Толщина ластика, px",
-            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY, size=11),
+            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY or "Arial", size=11),
             text_color=self.theme["secondary_text"],
         ).grid(row=2, column=0, sticky="w", pady=(10, 0))
         self.eraser_var = ctk.StringVar(
@@ -523,7 +546,7 @@ class SettingsDialog(ctk.CTkToplevel):
             textvariable=self.eraser_var,
             height=34,
             corner_radius=9,
-            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY, size=11),
+            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY or "Arial", size=11),
             fg_color=self.theme["control_bg"],
             text_color=self.theme["primary_text"],
             border_color=self.theme["border"],
@@ -539,7 +562,7 @@ class SettingsDialog(ctk.CTkToplevel):
         ctk.CTkLabel(
             frame,
             text="Устройство",
-            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY, size=11),
+            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY or "Arial", size=11),
             text_color=self.theme["secondary_text"],
         ).grid(row=0, column=0, sticky="w")
         camera_labels = list(self.master_window.camera_devices.keys()) or [
@@ -552,7 +575,7 @@ class SettingsDialog(ctk.CTkToplevel):
             variable=self.camera_var,
             height=34,
             corner_radius=9,
-            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY, size=11),
+            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY or "Arial", size=11),
             fg_color=self.theme["control_bg"],
             button_color=self.theme["accent"],
             button_hover_color=self.theme["accent"],
@@ -565,7 +588,7 @@ class SettingsDialog(ctk.CTkToplevel):
         ctk.CTkLabel(
             frame,
             text="Рука",
-            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY, size=11),
+            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY or "Arial", size=11),
             text_color=self.theme["secondary_text"],
         ).grid(row=0, column=1, sticky="w")
         self.hand_var = ctk.StringVar(value=self.master_window.hand_var.get())
@@ -575,7 +598,7 @@ class SettingsDialog(ctk.CTkToplevel):
             variable=self.hand_var,
             height=34,
             corner_radius=9,
-            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY, size=11),
+            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY or "Arial", size=11),
             fg_color=self.theme["control_bg"],
             button_color=self.theme["accent"],
             button_hover_color=self.theme["accent"],
@@ -588,7 +611,7 @@ class SettingsDialog(ctk.CTkToplevel):
         ctk.CTkLabel(
             frame,
             text="Вид камеры",
-            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY, size=11),
+            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY or "Arial", size=11),
             text_color=self.theme["secondary_text"],
         ).grid(row=2, column=0, sticky="w", pady=(10, 0))
         self.view_var = ctk.StringVar(value=self.master_window.camera_view_mode)
@@ -598,7 +621,7 @@ class SettingsDialog(ctk.CTkToplevel):
             variable=self.view_var,
             height=34,
             corner_radius=9,
-            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY, size=11),
+            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY or "Arial", size=11),
             fg_color=self.theme["control_bg"],
             button_color=self.theme["accent"],
             button_hover_color=self.theme["accent"],
@@ -871,7 +894,7 @@ class VisionPaintWindow(ctk.CTkToplevel):
 
     def _build_ui(self) -> None:
         t = self.theme
-        self.ribbon = RibbonUI(self, font_family=CUSTOM_FONT_FAMILY, theme=t)
+        self.ribbon = RibbonUI(self, font_family=CUSTOM_FONT_FAMILY or "Arial", theme=t)
         self.ribbon.grid(row=0, column=0, sticky="ew")
         self._build_ribbon()
 
@@ -917,14 +940,16 @@ class VisionPaintWindow(ctk.CTkToplevel):
         self.board_title = ctk.CTkLabel(
             self.board_header,
             text="Свободный рисунок",
-            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY, size=19, weight="normal"),
+            font=ctk.CTkFont(
+                family=CUSTOM_FONT_FAMILY or "Arial", size=19, weight="normal"
+            ),
             text_color=t["primary_text"],
         )
         self.board_title.grid(row=0, column=0, sticky="w")
         self.template_label = ctk.CTkLabel(
             self.board_header,
             text="Мышь или указательный палец",
-            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY, size=12),
+            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY or "Arial", size=12),
             text_color=t["secondary_text"],
         )
         self.template_label.grid(row=0, column=1, sticky="e")
@@ -995,7 +1020,9 @@ class VisionPaintWindow(ctk.CTkToplevel):
             fg_color=t["control_bg"],
             hover_color=t["control_hover"],
             text_color=t["primary_text"],
-            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY, size=14, weight="normal"),
+            font=ctk.CTkFont(
+                family=CUSTOM_FONT_FAMILY or "Arial", size=14, weight="normal"
+            ),
             command=self._open_settings,
         )
         self.ribbon_settings_btn.place(relx=1.0, x=-40, y=4, anchor="ne")
@@ -1009,7 +1036,9 @@ class VisionPaintWindow(ctk.CTkToplevel):
             fg_color=t["control_bg"],
             hover_color=t["control_hover"],
             text_color=t["primary_text"],
-            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY, size=14, weight="normal"),
+            font=ctk.CTkFont(
+                family=CUSTOM_FONT_FAMILY or "Arial", size=14, weight="normal"
+            ),
             command=self._toggle_ribbon_collapse,
         )
         self.ribbon_collapse_btn.place(relx=1.0, x=-8, y=4, anchor="ne")
@@ -1043,7 +1072,7 @@ class VisionPaintWindow(ctk.CTkToplevel):
         left, top, right, bottom = draw.textbbox((0, 0), text, font=font)
         w, h = right - left, bottom - top
         pad = 4
-        img = Image.new("RGBA", (w + 2 * pad, h + 2 * pad), (0, 0, 0, 0))
+        img = Image.new("RGBA", (int(w) + 2 * pad, int(h) + 2 * pad), (0, 0, 0, 0))
         draw = ImageDraw.Draw(img)
         color = self.theme["primary_text"]
         fill = tuple(int(color[i : i + 2], 16) for i in (1, 3, 5)) + (255,)
@@ -1068,7 +1097,9 @@ class VisionPaintWindow(ctk.CTkToplevel):
             fg_color=t["control_bg"],
             hover_color=t["control_hover"],
             text_color=t["primary_text"],
-            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY, size=12, weight="bold"),
+            font=ctk.CTkFont(
+                family=CUSTOM_FONT_FAMILY or "Arial", size=12, weight="bold"
+            ),
             command=self._toggle_game_menu,
         )
         self.game_toggle_btn.pack(fill="both", expand=True)
@@ -1276,7 +1307,9 @@ class VisionPaintWindow(ctk.CTkToplevel):
         ctk.CTkLabel(
             parent,
             text="ТРЕНИРОВКА",
-            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY, size=10, weight="normal"),
+            font=ctk.CTkFont(
+                family=CUSTOM_FONT_FAMILY or "Arial", size=10, weight="normal"
+            ),
             text_color=t["subtle_text"],
         ).pack(anchor="w", padx=20, pady=(0, 9))
         self.difficulty_var = ctk.StringVar(value="Все уровни")
@@ -1287,7 +1320,7 @@ class VisionPaintWindow(ctk.CTkToplevel):
             command=self._change_difficulty,
             height=36,
             corner_radius=9,
-            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY, size=12),
+            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY or "Arial", size=12),
             fg_color=t["control_bg"],
             button_color=t["accent"],
             button_hover_color=t["accent"],
@@ -1306,7 +1339,9 @@ class VisionPaintWindow(ctk.CTkToplevel):
         self.challenge_name = ctk.CTkLabel(
             parent,
             text="Включите Тренировка",
-            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY, size=19, weight="normal"),
+            font=ctk.CTkFont(
+                family=CUSTOM_FONT_FAMILY or "Arial", size=19, weight="normal"
+            ),
             text_color=t["primary_text"],
             wraplength=225,
         )
@@ -1314,7 +1349,7 @@ class VisionPaintWindow(ctk.CTkToplevel):
         self.challenge_hint = ctk.CTkLabel(
             parent,
             text="Выберите фигуру и попробуйте её нарисовать",
-            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY, size=11),
+            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY or "Arial", size=11),
             text_color=t["secondary_text"],
             wraplength=225,
             justify="left",
@@ -1335,7 +1370,7 @@ class VisionPaintWindow(ctk.CTkToplevel):
         self.score_value = ctk.CTkLabel(
             parent,
             text="Оценка появится после проверки",
-            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY, size=12),
+            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY or "Arial", size=12),
             text_color=t["secondary_text"],
             wraplength=220,
             justify="left",
@@ -1344,14 +1379,16 @@ class VisionPaintWindow(ctk.CTkToplevel):
         self.best_value = ctk.CTkLabel(
             parent,
             text="Лучший результат  —",
-            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY, size=11, weight="normal"),
+            font=ctk.CTkFont(
+                family=CUSTOM_FONT_FAMILY or "Arial", size=11, weight="normal"
+            ),
             text_color=t["accent"],
         )
         self.best_value.pack(anchor="w", padx=18, pady=(0, 7))
         self.progress_value = ctk.CTkLabel(
             parent,
             text=f"Попыток сохранено  {self.total_evaluations}",
-            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY, size=10),
+            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY or "Arial", size=10),
             text_color=t["subtle_text"],
         )
         self.progress_value.pack(anchor="w", padx=18, pady=(0, 9))
@@ -1360,7 +1397,9 @@ class VisionPaintWindow(ctk.CTkToplevel):
             text="Проверить рисунок",
             height=40,
             corner_radius=10,
-            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY, size=12, weight="normal"),
+            font=ctk.CTkFont(
+                family=CUSTOM_FONT_FAMILY or "Arial", size=12, weight="normal"
+            ),
             command=self._evaluate,
             state="normal" if self.game_mode else "disabled",
             fg_color=t["accent"],
@@ -1377,7 +1416,9 @@ class VisionPaintWindow(ctk.CTkToplevel):
             hover_color=t["control_hover"],
             text_color=t["primary_text"],
             command=self._next_template,
-            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY, size=12, weight="normal"),
+            font=ctk.CTkFont(
+                family=CUSTOM_FONT_FAMILY or "Arial", size=12, weight="normal"
+            ),
             state="normal" if self.game_mode else "disabled",
         )
         self.next_button.pack(fill="x", padx=18)
@@ -1457,7 +1498,7 @@ class VisionPaintWindow(ctk.CTkToplevel):
             text="ЭТАЛОН",
             anchor="nw",
             fill=t["subtle_text"],
-            font=(CUSTOM_FONT_FAMILY, 8, "bold"),
+            font=(CUSTOM_FONT_FAMILY or "Arial", 8, "bold"),
         )
         width = max(1, canvas.winfo_width())
         height = max(1, canvas.winfo_height())
@@ -1476,7 +1517,7 @@ class VisionPaintWindow(ctk.CTkToplevel):
         for pts, is_closed, _th in polylines:
             if not pts:
                 continue
-            points = []
+            points: list[int] = []
             for x, y in pts:
                 points.extend((offset_x + x * scale, offset_y + y * scale))
             if len(points) >= 4:
@@ -1681,14 +1722,14 @@ class VisionPaintWindow(ctk.CTkToplevel):
                     self.webcam_frame,
                     text="Камера выключена",
                     text_color=t["secondary_text"],
-                    font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY, size=11),
+                    font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY or "Arial", size=11),
                     fg_color="transparent",
                 )
                 self.webcam_label.place(relx=0.5, rely=0.5, anchor="center")
             self.webcam_frame.place(relx=1.0, rely=0.0, x=-12, y=12, anchor="ne")
             self.webcam_frame.lift()
             if self.webcam_label is not None:
-                image = source_image.resize(WEB_PREVIEW_SIZE, Image.BILINEAR)
+                image = source_image.resize(WEB_PREVIEW_SIZE, Image.Resampling.BILINEAR)
                 ctk_image = ctk.CTkImage(
                     light_image=image, dark_image=image, size=WEB_PREVIEW_SIZE
                 )
@@ -1709,7 +1750,9 @@ class VisionPaintWindow(ctk.CTkToplevel):
         if frame is None or self.webcam_label is None:
             return
         try:
-            image = Image.fromarray(frame).resize(WEB_PREVIEW_SIZE, Image.BILINEAR)
+            image = Image.fromarray(frame).resize(
+                WEB_PREVIEW_SIZE, Image.Resampling.BILINEAR
+            )
             ctk_image = ctk.CTkImage(
                 light_image=image, dark_image=image, size=WEB_PREVIEW_SIZE
             )
@@ -2010,17 +2053,15 @@ class VisionPaintWindow(ctk.CTkToplevel):
             )
             color = 0 if stroke.erase else 255
             if len(coordinates) == 1:
-                cv2.circle(
-                    image, tuple(coordinates[0]), pen_width // 2, color, -1, cv2.LINE_AA
-                )
+                center = (coordinates[0, 0], coordinates[0, 1])
+                cv2.circle(image, center, pen_width // 2, (color,), -1, cv2.LINE_AA)
             else:
                 cv2.polylines(
-                    image, [coordinates], False, color, pen_width, cv2.LINE_AA
+                    image, [coordinates], False, (color,), pen_width, cv2.LINE_AA
                 )
                 for point in (coordinates[0], coordinates[-1]):
-                    cv2.circle(
-                        image, tuple(point), pen_width // 2, color, -1, cv2.LINE_AA
-                    )
+                    center = (point[0], point[1])
+                    cv2.circle(image, center, pen_width // 2, (color,), -1, cv2.LINE_AA)
         return VectorMask(image > 0)
 
     def _evaluate(self) -> None:
@@ -2053,7 +2094,10 @@ class VisionPaintWindow(ctk.CTkToplevel):
         strict_dice = drawing.dice(target)
         self.current_score = (score, strict_iou, strict_dice)
         self.score_value.configure(
-            text=f"Текущий результат  {score * 100:.0f}%\nIoU  {strict_iou * 100:.0f}%    Dice  {strict_dice * 100:.0f}%",
+            text=(
+                f"Текущий результат  {score * 100:.0f}%\n"
+                f"IoU  {strict_iou * 100:.0f}%    Dice  {strict_dice * 100:.0f}%"
+            ),
             text_color="#72D3A5" if score >= 0.65 else "#98B7F5",
         )
         tpl_id = self.current_template.identifier
@@ -2174,16 +2218,19 @@ class VisionPaintWindow(ctk.CTkToplevel):
             if command is not None:
                 command(value)
 
+        extra_kwargs: dict[str, Any] = {}
+        if width is not None:
+            extra_kwargs["width"] = width
+
         return CTkScrollableDropdown(
             attach=widget,
             values=values,
             height=height,
-            width=width,
             fg_color=t["dropdown_bg"],
             button_color="transparent",
             hover_color=t["dropdown_hover"],
             text_color=t["primary_text"],
-            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY, size=12),
+            font=ctk.CTkFont(family=CUSTOM_FONT_FAMILY or "Arial", size=12),
             button_height=34,
             frame_corner_radius=12,
             frame_border_width=1,
@@ -2191,6 +2238,7 @@ class VisionPaintWindow(ctk.CTkToplevel):
             scrollbar=True,
             justify="left",
             command=select,
+            **extra_kwargs,
         )
 
 

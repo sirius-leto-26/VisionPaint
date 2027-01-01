@@ -6,13 +6,13 @@ from collections.abc import Sequence
 import cv2
 import numpy as np
 
-from .vbezier import VectorCubicBezier
-from .vellipse import VectorEllipse
-from .vgroup import VectorGroup
-from .vline import VectorLine
-from .vmask import VectorMask
-from .vpolygon import VectorPolygon
-from .vshape import VectorShape
+from vg.vbezier import VectorCubicBezier
+from vg.vellipse import VectorEllipse
+from vg.vgroup import VectorGroup
+from vg.vline import VectorLine
+from vg.vmask import VectorMask
+from vg.vpolygon import VectorPolygon
+from vg.vshape import VectorShape
 
 Point = tuple[float, float]
 
@@ -125,7 +125,8 @@ class MaskTemplate:
         return self._closed
 
     def iter_polylines(self):
-        """Yield (points_norm, closed, thickness_px). Общий источник для превью и rasterize."""
+        """Yield (points_norm, closed, thickness_px).
+        Общий источник для превью и rasterize."""
         if self.shapes:
             for shape in self.shapes:
                 yield from _sample_shape(shape)
@@ -150,12 +151,11 @@ class MaskTemplate:
                 dtype=np.int32,
             )
             if len(coords) == 1:
-                cv2.circle(
-                    image, tuple(coords[0]), max(1, th // 2), 255, -1, cv2.LINE_AA
-                )
+                center = (int(coords[0, 0]), int(coords[0, 1]))
+                cv2.circle(image, center, max(1, th // 2), (255,), -1, cv2.LINE_AA)
             else:
                 cv2.polylines(
-                    image, [coords], bool(is_closed), 255, int(th), cv2.LINE_AA
+                    image, [coords], bool(is_closed), (255,), int(th), cv2.LINE_AA
                 )
         return VectorMask(image > 0)
 

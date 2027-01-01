@@ -5,9 +5,9 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from .vbezier import VectorCubicBezier
-from .vpoint import VectorPoint
-from .vshape import VectorShape
+from vg.vbezier import VectorCubicBezier
+from vg.vpoint import VectorPoint
+from vg.vshape import VectorShape
 
 
 @dataclass

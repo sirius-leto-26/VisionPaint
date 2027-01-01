@@ -248,16 +248,16 @@ class RibbonGroup(ctk.CTkFrame):
             if entry is not None:
                 if not apply_on_enter:
                     entry.bind(
-                        "<KeyRelease>", lambda e, en=entry: _apply(en.get()), add="+"
+                        "<KeyRelease>", lambda _, en=entry: _apply(en.get()), add="+"
                     )
                 entry.bind(
                     "<Return>",
-                    lambda e, en=entry: (_apply(en.get()), "break")[1],
+                    lambda _, en=entry: (_apply(en.get()), "break")[1],
                     add="+",
                 )
                 entry.bind(
                     "<KP_Enter>",
-                    lambda e, en=entry: (_apply(en.get()), "break")[1],
+                    lambda _, en=entry: (_apply(en.get()), "break")[1],
                     add="+",
                 )
 
@@ -468,18 +468,18 @@ class RibbonUI(ctk.CTkFrame):
 
     def _bind_tab_button(self, btn, name: str):
         self._set_takefocus(btn, False)
-        btn.bind("<Left>", lambda e, n=name: self._tab_step(n, -1))
-        btn.bind("<Right>", lambda e, n=name: self._tab_step(n, +1))
-        btn.bind("<Up>", lambda e: "break")
-        btn.bind("<Down>", lambda e: self._focus_first_content())
-        btn.bind("<Tab>", lambda e, b=btn: self._cycle(b, +1))
-        btn.bind("<Shift-Tab>", lambda e, b=btn: self._cycle(b, -1))
-        btn.bind("<Return>", lambda e, n=name: self._activate_tab(n))
-        btn.bind("<KP_Enter>", lambda e, n=name: self._activate_tab(n))
-        btn.bind("<space>", lambda e, n=name: self._activate_tab(n))
-        btn.bind("<Escape>", lambda e: self._clear_focus())
-        btn.bind("<FocusIn>", lambda e, b=btn: self._set_focus_visual(b, True))
-        btn.bind("<FocusOut>", lambda e, b=btn: self._set_focus_visual(b, False))
+        btn.bind("<Left>", lambda _, n=name: self._tab_step(n, -1))
+        btn.bind("<Right>", lambda _, n=name: self._tab_step(n, +1))
+        btn.bind("<Up>", lambda _: "break")
+        btn.bind("<Down>", lambda _: self._focus_first_content())
+        btn.bind("<Tab>", lambda _, b=btn: self._cycle(b, +1))
+        btn.bind("<Shift-Tab>", lambda _, b=btn: self._cycle(b, -1))
+        btn.bind("<Return>", lambda _, n=name: self._activate_tab(n))
+        btn.bind("<KP_Enter>", lambda _, n=name: self._activate_tab(n))
+        btn.bind("<space>", lambda _, n=name: self._activate_tab(n))
+        btn.bind("<Escape>", lambda _: self._clear_focus())
+        btn.bind("<FocusIn>", lambda _, b=btn: self._set_focus_visual(b, True))
+        btn.bind("<FocusOut>", lambda _, b=btn: self._set_focus_visual(b, False))
 
     def _bind_content_widget(self, w):
         self._set_takefocus(w, False)
@@ -490,24 +490,24 @@ class RibbonUI(ctk.CTkFrame):
             if entry is not None:
                 targets.append(entry)
             for tgt in targets:
-                tgt.bind("<Tab>", lambda e, w=w: self._cycle(w, +1))
-                tgt.bind("<Shift-Tab>", lambda e, w=w: self._cycle(w, -1))
-                tgt.bind("<Escape>", lambda e: self._clear_focus())
-                tgt.bind("<FocusIn>", lambda e, w=w: self._set_focus_visual(w, True))
-                tgt.bind("<FocusOut>", lambda e, w=w: self._set_focus_visual(w, False))
+                tgt.bind("<Tab>", lambda _, w=w: self._cycle(w, +1))
+                tgt.bind("<Shift-Tab>", lambda _, w=w: self._cycle(w, -1))
+                tgt.bind("<Escape>", lambda _: self._clear_focus())
+                tgt.bind("<FocusIn>", lambda _, w=w: self._set_focus_visual(w, True))
+                tgt.bind("<FocusOut>", lambda _, w=w: self._set_focus_visual(w, False))
         else:
-            w.bind("<Left>", lambda e, w=w: self._content_step(w, -1))
-            w.bind("<Right>", lambda e, w=w: self._content_step(w, +1))
-            w.bind("<Up>", lambda e: self._focus_active_tab_button())
-            w.bind("<Down>", lambda e: "break")
-            w.bind("<Tab>", lambda e, w=w: self._cycle(w, +1))
-            w.bind("<Shift-Tab>", lambda e, w=w: self._cycle(w, -1))
-            w.bind("<Return>", lambda e, w=w: self._invoke(w))
-            w.bind("<KP_Enter>", lambda e, w=w: self._invoke(w))
-            w.bind("<space>", lambda e, w=w: self._invoke(w))
-            w.bind("<Escape>", lambda e: self._clear_focus())
-            w.bind("<FocusIn>", lambda e, w=w: self._set_focus_visual(w, True))
-            w.bind("<FocusOut>", lambda e, w=w: self._set_focus_visual(w, False))
+            w.bind("<Left>", lambda _, w=w: self._content_step(w, -1))
+            w.bind("<Right>", lambda _, w=w: self._content_step(w, +1))
+            w.bind("<Up>", lambda _: self._focus_active_tab_button())
+            w.bind("<Down>", lambda _: "break")
+            w.bind("<Tab>", lambda _, w=w: self._cycle(w, +1))
+            w.bind("<Shift-Tab>", lambda _, w=w: self._cycle(w, -1))
+            w.bind("<Return>", lambda _, w=w: self._invoke(w))
+            w.bind("<KP_Enter>", lambda _, w=w: self._invoke(w))
+            w.bind("<space>", lambda _, w=w: self._invoke(w))
+            w.bind("<Escape>", lambda _: self._clear_focus())
+            w.bind("<FocusIn>", lambda _, w=w: self._set_focus_visual(w, True))
+            w.bind("<FocusOut>", lambda _, w=w: self._set_focus_visual(w, False))
 
     def _focus(self, w):
         try:
